@@ -61,8 +61,30 @@ def test_test_otp_login_is_allowed_in_staging_with_six_digit_codes() -> None:
             test_owner_otp_code="123456",
             test_builder_otp_code="234567",
             test_admin_otp_code="345678",
+            test_supplier_otp_code="456789",
+            test_site_engineer_otp_code="567890",
         )
     )
+
+
+@pytest.mark.parametrize(
+    ("missing", "name"),
+    [
+        ("test_supplier_otp_code", "TEST_SUPPLIER_OTP_CODE"),
+        ("test_site_engineer_otp_code", "TEST_SITE_ENGINEER_OTP_CODE"),
+    ],
+)
+def test_test_otp_login_needs_the_supplier_and_site_engineer_codes(missing: str, name: str) -> None:
+    codes = {
+        "test_owner_otp_code": "123456",
+        "test_builder_otp_code": "234567",
+        "test_admin_otp_code": "345678",
+        "test_supplier_otp_code": "456789",
+        "test_site_engineer_otp_code": "567890",
+    }
+    codes[missing] = "12345"  # five digits
+    with pytest.raises(InsecureConfigurationError, match=name):
+        check_settings(production_settings(environment="staging", test_otp_login_enabled=True, **codes))
 
 
 def test_test_otp_login_needs_six_digit_codes() -> None:
