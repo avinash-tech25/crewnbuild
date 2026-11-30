@@ -10,9 +10,9 @@
 --  lists the brands an active product of the subcategory uses, so each new brand
 --  comes with one branded product next to every generic product:
 --
---    Brands      Local Quarry, Robo Sand, Local Kiln, Local Fly Ash Unit,
+--    Brands      Local Quarry, Local M-Sand Plant, Local Kiln, Local Fly Ash Unit,
 --                Local Block Works                                   5 rows
---    Products    Aggregates 8 (Local Quarry 6, Robo Sand 2)
+--    Products    Aggregates 8 (Local Quarry 6, Local M-Sand Plant 2)
 --                Bricks     6 (Local Kiln 2, Local Fly Ash Unit 1, Local Block Works 3)
 --                                                                    14 rows
 --    Variants    copied from the generic products: Coarse Aggregate 5, Solid and
@@ -34,7 +34,8 @@
 --      nothing. A subcategory that has gained any other branded product since the
 --      first file ran stops the run (guard), rather than being guessed about.
 --    * Images, logos, supplier listings and price tiers are never written.
---    * The "Local ..." brands are demo data, and say so in their description.
+--    * All five brands are demo data, not real companies, and say so in their
+--      manufacturer and description.
 --
 --  HOW TO RUN (from the repository root, after the first file)
 --    psql -d crewnbuild -v ON_ERROR_STOP=1 -f professional/scripts/catalog_aggregates_bricks_brands.sql
@@ -67,7 +68,7 @@ CREATE TEMP TABLE new_brands (
 INSERT INTO new_brands VALUES
 -- Aggregates
 ('local-quarry',       'Local Quarry',       'Local quarry (demo data)',        'Local supplier brand, demo data.', 110),
-('robo-sand',          'Robo Sand',          'Robo Silicon Private Limited',    'Manufactured sand (M-Sand and P-Sand).', 120),
+('local-m-sand-plant', 'Local M-Sand Plant', 'Local M-Sand plant (demo data)',  'Local supplier brand, demo data.', 120),
 -- Bricks (after Magicrete 210 ... Porotherm 240 from the first file)
 ('local-kiln',         'Local Kiln',         'Local brick kiln (demo data)',    'Local supplier brand, demo data.', 250),
 ('local-fly-ash-unit', 'Local Fly Ash Unit', 'Local fly ash unit (demo data)',  'Local supplier brand, demo data.', 260),
@@ -120,14 +121,14 @@ INSERT INTO new_products VALUES
  'sand reti balu river sand fine aggregate',
  'Local Quarry natural river sand (fine aggregate), sold by the tonne.',
  'Local Quarry natural river sand used as fine aggregate under IS 383:2016, for concrete, masonry mortar and plastering. Sold loose by the tonne.'),
-('robo-sand-m-sand-for-concrete', 'Robo Sand M-Sand for Concrete', 'aggregates', 'm-sand', 'm-sand-for-concrete', 'robo-sand',
+('local-m-sand-plant-m-sand-for-concrete', 'Local M-Sand Plant M-Sand for Concrete', 'aggregates', 'm-sand', 'm-sand-for-concrete', 'local-m-sand-plant',
  'sand msand manufactured sand crushed sand reti fine aggregate',
- 'Robo Sand manufactured sand for concrete and masonry, sold by the tonne.',
- 'Robo Sand manufactured sand made by crushing stone, used as fine aggregate under IS 383:2016 in concrete and masonry mortar. Sold loose by the tonne.'),
-('robo-sand-p-sand-for-plastering', 'Robo Sand P-Sand for Plastering', 'aggregates', 'p-sand', 'p-sand-for-plastering', 'robo-sand',
+ 'Local M-Sand Plant manufactured sand for concrete and masonry, sold by the tonne.',
+ 'Local M-Sand Plant manufactured sand made by crushing stone, used as fine aggregate under IS 383:2016 in concrete and masonry mortar. Sold loose by the tonne.'),
+('local-m-sand-plant-p-sand-for-plastering', 'Local M-Sand Plant P-Sand for Plastering', 'aggregates', 'p-sand', 'p-sand-for-plastering', 'local-m-sand-plant',
  'sand psand plastering sand plaster sand manufactured sand reti',
- 'Robo Sand manufactured sand graded for plastering, sold by the tonne.',
- 'Robo Sand manufactured sand graded for wall and ceiling plastering. Sold loose by the tonne.'),
+ 'Local M-Sand Plant manufactured sand graded for plastering, sold by the tonne.',
+ 'Local M-Sand Plant manufactured sand graded for wall and ceiling plastering. Sold loose by the tonne.'),
 ('local-quarry-stone-dust', 'Local Quarry Stone Dust', 'aggregates', 'stone-dust', 'stone-dust', 'local-quarry',
  'stone dust quarry dust crusher dust',
  'Local Quarry stone dust, sold by the tonne.',
@@ -197,7 +198,7 @@ BEGIN
         OR NOT EXISTS (SELECT 1 FROM sub_uses u WHERE u.category = p.category AND u.subcategory = p.subcategory)
         OR p.category NOT IN ('aggregates', 'bricks')
         OR p.subcategory IN ('aac-blocks', 'hollow-clay-blocks')
-        OR (p.brand = 'robo-sand' AND p.subcategory NOT IN ('m-sand', 'p-sand'))
+        OR (p.brand = 'local-m-sand-plant' AND p.subcategory NOT IN ('m-sand', 'p-sand'))
         OR p.slug = p.generic_slug;
     IF v_list IS NOT NULL THEN
         RAISE EXCEPTION 'Product(s) with an unlisted brand or subcategory, in a subcategory this file must not touch, or reusing the generic slug: %', v_list;
@@ -407,14 +408,14 @@ $after$;
 -- =============================================================================
 
 -- 4a. The five brands and what uses them.
---     local-quarry 6 products / 5 variants; robo-sand 2 / 0; local-kiln 2 / 0;
+--     local-quarry 6 products / 5 variants; local-m-sand-plant 2 / 0; local-kiln 2 / 0;
 --     local-fly-ash-unit 1 / 0; local-block-works 3 / 8.
 SELECT b.slug, b.name, b.manufacturer, b.description, b.sort_order, b.is_active,
        count(DISTINCT p.id) AS products, count(v.id) AS variants
   FROM professional.catalog_brands b
   LEFT JOIN professional.catalog_products p         ON p.brand_id = b.id
   LEFT JOIN professional.catalog_product_variants v ON v.product_id = p.id
- WHERE b.slug IN ('local-quarry', 'robo-sand', 'local-kiln', 'local-fly-ash-unit', 'local-block-works')
+ WHERE b.slug IN ('local-quarry', 'local-m-sand-plant', 'local-kiln', 'local-fly-ash-unit', 'local-block-works')
  GROUP BY b.slug, b.name, b.manufacturer, b.description, b.sort_order, b.is_active
  ORDER BY b.sort_order;
 
@@ -453,7 +454,7 @@ SELECT p.slug AS branded, p.generic_slug AS generic, b.name AS brand, u.code AS 
 
 -- 4d. Totals this file is responsible for (expected: 5 brands, 14 products, 13 variants).
 SELECT 'brands (new slugs)' AS level, count(*) AS rows FROM professional.catalog_brands
- WHERE slug IN ('local-quarry', 'robo-sand', 'local-kiln', 'local-fly-ash-unit', 'local-block-works')
+ WHERE slug IN ('local-quarry', 'local-m-sand-plant', 'local-kiln', 'local-fly-ash-unit', 'local-block-works')
 UNION ALL
 SELECT 'branded products', count(*) FROM professional.catalog_products x
  WHERE x.country_code = 'IN' AND x.slug IN (SELECT slug FROM new_products)
