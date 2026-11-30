@@ -1,6 +1,6 @@
 """WhatsApp code delivery for sign-up and sign-in through the one send path: the same
 development preview (development only, the code only to this machine), the same template
-and language on a real send (WhatsApp faked), the fixed test accounts 9000000001/2, and the
+and language on a real send (WhatsApp faked), the fixed test accounts 9000000001/2/4/5, and the
 resend cooldown the countdown is told about."""
 
 from typing import Any
@@ -11,13 +11,19 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.main import create_app
-from app.modules.identity.models import ROLE_BUILDER
+from app.modules.identity.models import ROLE_BUILDER, ROLE_ENGINEER, ROLE_SUPPLIER
 from app.modules.identity.phone_verification_service import RESEND_COOLDOWN_SECONDS, describe_wait
 from identity.helpers import WHATSAPP_SETTINGS, FakeWhatsApp, create_user, service_overrides
 
 OWNER_PHONE = "9876543210"
 NEW_PHONE = "9876500999"
-TEST_CODES = {"test_owner_otp_code": "246810", "test_builder_otp_code": "135791", "test_admin_otp_code": "112233"}
+TEST_CODES = {
+    "test_owner_otp_code": "246810",
+    "test_builder_otp_code": "135791",
+    "test_admin_otp_code": "112233",
+    "test_supplier_otp_code": "975310",
+    "test_site_engineer_otp_code": "864200",
+}
 
 
 def client_from(address: str, whatsapp: FakeWhatsApp, **settings: Any) -> TestClient:
@@ -99,7 +105,13 @@ def test_a_real_send_uses_the_same_template_and_language_for_sign_up_and_sign_in
 
 
 @pytest.mark.parametrize(
-    ("phone", "role", "code"), [("9000000001", None, "246810"), ("9000000002", ROLE_BUILDER, "135791")]
+    ("phone", "role", "code"),
+    [
+        ("9000000001", None, "246810"),
+        ("9000000002", ROLE_BUILDER, "135791"),
+        ("9000000004", ROLE_SUPPLIER, "975310"),
+        ("9000000005", ROLE_ENGINEER, "864200"),
+    ],
 )
 def test_the_fixed_test_accounts_show_their_code_in_the_preview_and_never_send(
     database: Session, whatsapp: FakeWhatsApp, phone: str, role: str | None, code: str

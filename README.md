@@ -106,6 +106,10 @@ The commands are for Windows PowerShell, from the repository root. On macOS or L
    python scripts\seed.py                        # add --with-test-accounts for the OTP test accounts (never production)
    ```
 
+   The test accounts (owner, builder, supplier, site engineer on 9000000001/2/4/5) need `TEST_OTP_LOGIN_ENABLED=true`
+   and all five `TEST_*_OTP_CODE` values. The seed writes only to a database on this machine; on a staging server
+   whose database is elsewhere, add `--allow-database-host <host>` with the host from `DATABASE_URL`.
+
    Then the first administrator. Set `GLOBAL_ADMIN_PHONE` in `professional\backend\.env` to that person's 10-digit mobile first; without it the seed refuses and writes nothing:
 
    ```powershell

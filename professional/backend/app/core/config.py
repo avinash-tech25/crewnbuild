@@ -14,7 +14,7 @@ app/weather/config.py) so existing .env files keep working. Changes:
   AWS_SECRET_ACCESS_KEY are now SecretStr like the other secrets.
 - DATABASE_URL has no built-in default; it uses psycopg 3 (postgresql+psycopg://).
 - New: DATABASE_SCHEMA, GLOBAL_ADMIN_PHONE, TEST_OWNER_OTP_CODE, TEST_BUILDER_OTP_CODE,
-  TEST_ADMIN_OTP_CODE.
+  TEST_ADMIN_OTP_CODE, TEST_SUPPLIER_OTP_CODE, TEST_SITE_ENGINEER_OTP_CODE.
 - Removed (never read by any code): UPLOAD_DIRECTORY, ACCOUNT_DELETION_PROCESSING_DAYS,
   AWS_PRESIGNED_URL_EXPIRY_SECONDS, CCTV_DISCOVERY_ENABLED. Old .env files that still set
   them load fine (extra="ignore").
@@ -133,6 +133,8 @@ class Settings(BaseSettings):
     test_owner_otp_code: SecretStr = Field(default=SecretStr(""), repr=False)
     test_builder_otp_code: SecretStr = Field(default=SecretStr(""), repr=False)
     test_admin_otp_code: SecretStr = Field(default=SecretStr(""), repr=False)
+    test_supplier_otp_code: SecretStr = Field(default=SecretStr(""), repr=False)
+    test_site_engineer_otp_code: SecretStr = Field(default=SecretStr(""), repr=False)
     # Development only: the separate /account-recovery page.
     dev_account_recovery_enabled: bool = False
 
@@ -438,6 +440,8 @@ def validate_test_otp_codes(configured: Settings) -> None:
         ("TEST_OWNER_OTP_CODE", configured.test_owner_otp_code),
         ("TEST_BUILDER_OTP_CODE", configured.test_builder_otp_code),
         ("TEST_ADMIN_OTP_CODE", configured.test_admin_otp_code),
+        ("TEST_SUPPLIER_OTP_CODE", configured.test_supplier_otp_code),
+        ("TEST_SITE_ENGINEER_OTP_CODE", configured.test_site_engineer_otp_code),
     ):
         code = secret.get_secret_value().strip()
         if len(code) != OTP_CODE_LENGTH or not code.isdigit():

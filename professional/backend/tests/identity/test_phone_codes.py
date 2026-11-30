@@ -10,10 +10,23 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.integrations.whatsapp.dovesoft_client import SendOutcome
-from app.modules.identity.models import ROLE_GLOBAL_SUPER_ADMIN, OtpSendEvent, PhoneVerificationCode
+from app.modules.identity.models import (
+    ROLE_ENGINEER,
+    ROLE_GLOBAL_SUPER_ADMIN,
+    ROLE_SUPPLIER,
+    OtpSendEvent,
+    PhoneVerificationCode,
+)
 from identity.helpers import CONSENT, WHATSAPP_SETTINGS, FakeWhatsApp, create_user, service_overrides
 
 PHONE = "9876543210"
+TEST_CODES = {
+    "test_owner_otp_code": "246810",
+    "test_builder_otp_code": "135791",
+    "test_admin_otp_code": "112233",
+    "test_supplier_otp_code": "975310",
+    "test_site_engineer_otp_code": "864200",
+}
 
 
 @pytest.fixture
@@ -172,14 +185,7 @@ def test_an_administrator_number_in_users_phone_is_not_a_way_in(phone_client: Te
 def test_fixed_test_account_uses_the_code_from_the_environment(
     make_client: ClientFactory, whatsapp: FakeWhatsApp, database: Session
 ) -> None:
-    client = make_phone_client(
-        make_client,
-        whatsapp,
-        test_otp_login_enabled=True,
-        test_owner_otp_code="246810",
-        test_builder_otp_code="135791",
-        test_admin_otp_code="112233",
-    )
+    client = make_phone_client(make_client, whatsapp, test_otp_login_enabled=True, **TEST_CODES)
     create_user(database, phone="9000000001", email=None)
     sent = client.post("/api/v1/auth/phone/login/send-code", json={"phone": "9000000001"})
     assert sent.json()["expires_in_minutes"] == 5
@@ -191,17 +197,50 @@ def test_fixed_test_account_uses_the_code_from_the_environment(
 def test_fixed_test_number_needs_its_test_role(
     make_client: ClientFactory, whatsapp: FakeWhatsApp, database: Session
 ) -> None:
-    client = make_phone_client(
-        make_client,
-        whatsapp,
-        test_otp_login_enabled=True,
-        test_owner_otp_code="246810",
-        test_builder_otp_code="135791",
-        test_admin_otp_code="112233",
-    )
+    client = make_phone_client(make_client, whatsapp, test_otp_login_enabled=True, **TEST_CODES)
     create_user(database, phone="9000000002", email=None)  # an OWNER on the Builder's test number
     response = client.post("/api/v1/auth/phone/login/send-code", json={"phone": "9000000002"})
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("phone", "role", "code"),
+    [("9000000004", ROLE_SUPPLIER, "975310"), ("9000000005", ROLE_ENGINEER, "864200")],
+)
+def test_supplier_and_site_engineer_sign_in_with_their_own_code(
+    make_client: ClientFactory, whatsapp: FakeWhatsApp, database: Session, phone: str, role: str, code: str
+) -> None:
+    client = make_phone_client(make_client, whatsapp, test_otp_login_enabled=True, **TEST_CODES)
+    user = create_user(database, role=role, phone=phone, email=None)
+    sent = client.post("/api/v1/auth/phone/login/send-code", json={"phone": phone})
+    assert sent.status_code == 200 and sent.json()["expires_in_minutes"] == 5
+    assert whatsapp.sent == []
+    response = client.post("/api/v1/auth/phone/login/verify-code", json={"phone": phone, "code": code})
+    assert response.status_code == 200, response.text
+    assert response.json()["user"]["id"] == str(user.id)
+
+
+@pytest.mark.parametrize(
+    ("phone", "role", "other_code"),
+    [("9000000004", ROLE_SUPPLIER, "864200"), ("9000000005", ROLE_ENGINEER, "975310")],
+)
+def test_a_test_code_works_only_for_its_own_number(
+    make_client: ClientFactory, whatsapp: FakeWhatsApp, database: Session, phone: str, role: str, other_code: str
+) -> None:
+    client = make_phone_client(make_client, whatsapp, test_otp_login_enabled=True, **TEST_CODES)
+    create_user(database, role=role, phone=phone, email=None)
+    assert client.post("/api/v1/auth/phone/login/send-code", json={"phone": phone}).status_code == 200
+    response = client.post("/api/v1/auth/phone/login/verify-code", json={"phone": phone, "code": other_code})
+    assert response.status_code == 400, response.text
+
+
+@pytest.mark.parametrize(("phone", "wrong_role"), [("9000000004", ROLE_ENGINEER), ("9000000005", ROLE_SUPPLIER)])
+def test_supplier_and_site_engineer_numbers_need_their_test_role(
+    make_client: ClientFactory, whatsapp: FakeWhatsApp, database: Session, phone: str, wrong_role: str
+) -> None:
+    client = make_phone_client(make_client, whatsapp, test_otp_login_enabled=True, **TEST_CODES)
+    create_user(database, role=wrong_role, phone=phone, email=None)
+    assert client.post("/api/v1/auth/phone/login/send-code", json={"phone": phone}).status_code == 403
 
 
 def test_development_preview_returns_the_code_only_to_this_machine(
