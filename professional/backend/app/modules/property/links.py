@@ -1,7 +1,11 @@
 """What other modules read from or do with property: listing media a viewer may open
 (file access), accepted enquiries for the contact rule (people), and enquiries in the
 shared /project-requests flows (incoming list, accept, reject), which answered them
-when they were rows of the old requests table."""
+when they were rows of the old requests table.
+
+An archived (deleted) listing counts as gone in all of these, as when a delete removed
+it with its enquiries: its media are not shown, its enquiries neither open contact
+details nor appear in the request lists, and they cannot be answered."""
 
 import uuid
 from typing import Any
@@ -23,7 +27,7 @@ def listing_shows_file_to(database: Session, seller_id: uuid.UUID, file_id: uuid
     listings = database.scalars(
         select(PropertyListing)
         .options(selectinload(PropertyListing.images))
-        .where(PropertyListing.seller_id == seller_id)
+        .where(PropertyListing.seller_id == seller_id, PropertyListing.deleted_at.is_(None))
     ).all()
     for listing in listings:
         shown = file_ids_in(listing.cover_image_url, listing.video_url, *(image.image_url for image in listing.images))
@@ -37,7 +41,9 @@ def accepted_enquiry_between(database: Session, first_user_id: uuid.UUID, second
     return (
         database.scalars(
             select(PropertyEnquiry.id)
+            .join(PropertyListing, PropertyEnquiry.property_listing_id == PropertyListing.id)
             .where(
+                PropertyListing.deleted_at.is_(None),
                 PropertyEnquiry.status == "accepted",
                 or_(
                     and_(PropertyEnquiry.sender_id == first_user_id, PropertyEnquiry.receiver_id == second_user_id),
@@ -60,15 +66,24 @@ def enquiries_of(database: Session, user_id: uuid.UUID) -> list[PropertyEnquiry]
                 selectinload(PropertyEnquiry.receiver).selectinload(User.owner_profile),
                 selectinload(PropertyEnquiry.listing).selectinload(PropertyListing.images),
             )
-            .where(or_(PropertyEnquiry.sender_id == user_id, PropertyEnquiry.receiver_id == user_id))
+            .join(PropertyListing, PropertyEnquiry.property_listing_id == PropertyListing.id)
+            .where(
+                PropertyListing.deleted_at.is_(None),
+                or_(PropertyEnquiry.sender_id == user_id, PropertyEnquiry.receiver_id == user_id),
+            )
         ).all()
     )
 
 
 def lock_enquiry(database: Session, enquiry_id: Any) -> PropertyEnquiry | None:
     """An enquiry, row-locked, for an answer through /project-requests; None when the id
-    is not an enquiry's."""
-    return database.scalars(select(PropertyEnquiry).where(PropertyEnquiry.id == enquiry_id).with_for_update()).first()
+    is not an enquiry's, or the enquiry's listing is archived. Only the enquiry is locked."""
+    return database.scalars(
+        select(PropertyEnquiry)
+        .join(PropertyListing, PropertyEnquiry.property_listing_id == PropertyListing.id)
+        .where(PropertyEnquiry.id == enquiry_id, PropertyListing.deleted_at.is_(None))
+        .with_for_update(of=PropertyEnquiry)
+    ).first()
 
 
 def ensure_pending(enquiry: PropertyEnquiry) -> None:

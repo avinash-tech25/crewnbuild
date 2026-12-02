@@ -2,8 +2,9 @@
  * Buy & Sell listings (the market feed and the seller's own) render the shared
  * CardGrid of ListCards: one anatomy and one size for every card.
  */
-import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 import { installFakeServer } from '../../test/fakeServer.js'
 import { renderApp, signedInAs } from '../../test/renderApp.jsx'
 import { expectUniformCards } from '../../test/cards.js'
@@ -13,6 +14,9 @@ const FIND = { timeout: 15000 }
 
 const listing = (n, extra = {}) => ({
   id: `0190a8b2-4c1e-7aa0-9f00-0000000000f${n}`,
+  // The short Property ID as the backend returns it to a buyer.
+  reference_code: `03EDEUJH${n}`,
+  property_reference: `BY-03EDEUJH${n}`,
   title: `Listing ${n}`,
   property_type: 'APARTMENT',
   listing_type: 'SALE',
@@ -55,5 +59,63 @@ describe('Buy & Sell cards', () => {
     expect(cards).toHaveLength(2)
     cards.forEach((card) => expect(within(card).getByRole('button', { name: /View & Manage/ })).toBeInTheDocument())
     expect(within(cards[1]).getByText('Draft')).toBeInTheDocument()
+  })
+
+  it("shows each listing's backend Property ID on the Buy cards and in the detail panel, and copies it whole", async () => {
+    const user = userEvent.setup()
+    // After userEvent.setup(), which installs its own clipboard stub.
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    const first = listing(1)
+    installFakeServer(ownerDashboardServer({
+      'GET /property-listings': { data: { property_types: [], cities: [], listings: [first, listing(2)] } },
+      [`GET /property-listings/${first.id}`]: { data: { ...first, images: [] } },
+    }))
+    renderApp('/owner/buy-sell', { auth: signedInAs(OWNER) })
+    const cards = expectUniformCards(await screen.findByTestId('property-feed-cards', {}, FIND))
+    cards.forEach((card, index) => {
+      const id = within(card).getByTestId('property-id')
+      expect(id).toHaveTextContent(`Property ID${listing(index + 1).property_reference}`)
+      // Cut on a card if it ever had to be, never widening it, whole as the tooltip.
+      expect(within(id).getByTitle(listing(index + 1).property_reference)).toHaveClass('truncate')
+      // The UUID key is not what is shown.
+      expect(card).not.toHaveTextContent(listing(index + 1).id)
+    })
+
+    // Copying from a card copies the full ID and does not open the card.
+    await user.click(within(cards[0]).getByRole('button', { name: 'Copy property ID' }))
+    expect(writeText).toHaveBeenLastCalledWith('BY-03EDEUJH1')
+    expect(within(cards[0]).getByRole('button', { name: 'Property ID copied' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // The detail panel shows the same ID, wrapping rather than cut.
+    await user.click(within(cards[0]).getByRole('button', { name: /View Details/ }))
+    const dialog = await screen.findByRole('dialog', {}, FIND)
+    const detailId = within(dialog).getByTestId('property-id')
+    expect(within(detailId).getByTitle('BY-03EDEUJH1')).toHaveClass('break-all')
+    await user.click(within(detailId).getByRole('button', { name: 'Copy property ID' }))
+    expect(writeText).toHaveBeenLastCalledWith('BY-03EDEUJH1')
+    writeText.mockRestore()
+  })
+
+  it("shows the seller's SE- Property ID on their own (My Listings) cards", async () => {
+    const mine = (n, extra = {}) => listing(n, { is_mine: true, seller_id: OWNER.id, property_reference: `SE-03EDEUJH${n}`, ...extra })
+    installFakeServer(ownerDashboardServer({
+      'GET /property-listings': { data: { property_types: [], cities: [], listings: [] } },
+      'GET /property-listings/mine': { data: [mine(1), mine(2, { status: 'DRAFT' })] },
+    }))
+    renderApp('/owner/buy-sell?tab=sell', { auth: signedInAs(OWNER) })
+    const cards = expectUniformCards(await screen.findByTestId('property-my-cards', {}, FIND))
+    await waitFor(() => cards.forEach((card, index) => {
+      expect(within(card).getByTitle(`SE-03EDEUJH${index + 1}`)).toBeInTheDocument()
+    }))
+  })
+
+  it('shows no Property ID for a listing the API returned without one', async () => {
+    installFakeServer(ownerDashboardServer({
+      'GET /property-listings': { data: { property_types: [], cities: [], listings: [listing(1, { reference_code: undefined, property_reference: undefined })] } },
+    }))
+    renderApp('/owner/buy-sell', { auth: signedInAs(OWNER) })
+    const cards = await screen.findByTestId('property-feed-cards', {}, FIND)
+    expect(within(cards).queryByTestId('property-id')).not.toBeInTheDocument()
   })
 })

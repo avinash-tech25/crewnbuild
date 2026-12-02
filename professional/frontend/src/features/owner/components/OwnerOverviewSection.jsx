@@ -64,13 +64,18 @@ const QUICK_TONES = {
 }
 
 // Each Quick Action's picture (public/landing/owner-quick/, credits in its
-// CREDITS.json). All four pictures are cut-outs, so they are contained on the
-// card's white rather than cropped to fill the frame.
+// CREDITS.json). Every picture is a cut-out, so it is contained on the card's
+// white rather than cropped to fill the frame. suppliers.png, site-monitor.png
+// and builder-plans.png are card-sized copies of the project's own
+// landing/roles/supplier.png, landing/site-monitor.png and landing/roles/builder.png
+// (builder-plans.png is used by the Builder's stat cards).
 const QUICK_VISUALS = {
   construction: { image: '/landing/owner-quick/construction.png', contain: true },
   buySell: { image: '/landing/owner-quick/property.png', contain: true },
   technician: { image: '/landing/owner-quick/technician.png', contain: true },
   order: { image: '/landing/owner-quick/materials.png', contain: true },
+  suppliers: { image: '/landing/owner-quick/suppliers.png', contain: true },
+  opportunities: { image: '/landing/owner-quick/site-monitor.png', contain: true },
 }
 
 // One Quick Action: picture on the left, title, hint and arrow on the right.

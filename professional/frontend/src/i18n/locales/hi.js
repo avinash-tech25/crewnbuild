@@ -3310,6 +3310,10 @@ const base = {
   'property.age': 'उम्र (वर्ष)',
   'property.about': 'इस प्रॉपर्टी के बारे में',
   'property.seller': 'विक्रेता',
+  // NEEDS NATIVE-SPEAKER REVIEW: Property ID strings (added 2026-11-30, not reviewed).
+  'property.id': 'प्रॉपर्टी आईडी',
+  'property.copyId': 'प्रॉपर्टी आईडी कॉपी करें',
+  'property.idCopied': 'प्रॉपर्टी आईडी कॉपी हो गई',
   'property.contactHidden': 'आपके और विक्रेता के बीच अनुरोध स्वीकार होने के बाद संपर्क विवरण साझा किए जाते हैं।',
   'property.photo': 'फोटो',
   'property.noPhotos': 'कोई फोटो नहीं जोड़ी गई',

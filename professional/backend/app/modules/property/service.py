@@ -4,7 +4,9 @@ property_listing_service.py and property_repository.py; same rules and answers).
 A listing is not a construction project; nothing here reads `projects` except to check
 that an optional source project belongs to the seller. Only the seller reaches a
 listing's edit, gallery, status, delete and enquiry list: anyone else gets 404
-"Property listing not found", so listing ids cannot be probed. A buyer sees only
+"Property listing not found", so listing ids cannot be probed. A deleted listing is
+archived, not removed (models.py), and answers exactly as a removed one did: 404 for
+everyone, absent from every list. A buyer sees only
 published listings in their own locality (pincode in India, else the country), never
 their own, and never the seller's phone or e-mail until an enquiry or request between
 them is accepted.
@@ -16,8 +18,10 @@ endpoints (property links), as the old requests rows were.
 import uuid
 from typing import Any
 
+import psycopg
 from fastapi import HTTPException
 from sqlalchemy import desc, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.local_time import local_iso
@@ -29,6 +33,7 @@ from app.modules.projects.models import Project
 from app.modules.projects.notices import create_request_notification
 from app.modules.projects.people import can_view_private_contact
 from app.modules.property.models import (
+    BUY_REFERENCE_PREFIX,
     PROPERTY_PUBLIC_STATUSES,
     PROPERTY_REQUEST_TYPE,
     PROPERTY_STATUS_DRAFT,
@@ -36,6 +41,8 @@ from app.modules.property.models import (
     PROPERTY_STATUS_SOLD,
     PROPERTY_STATUS_TRANSITIONS,
     PROPERTY_STATUSES,
+    REFERENCE_CODE_TAKEN,
+    SELL_REFERENCE_PREFIX,
     PropertyEnquiry,
     PropertyListing,
     PropertyListingImage,
@@ -51,6 +58,7 @@ from app.modules.property.schemas import (
 # The roles that may own a listing.
 PROPERTY_SELLER_ROLES = (ROLE_OWNER, ROLE_BUILDER)
 LISTING_NOT_FOUND = "Property listing not found"
+NO_PROPERTY_ID = "Could not create the property listing, please try again"
 
 
 def property_request_payload(listing: PropertyListing | None) -> dict[str, Any]:
@@ -71,21 +79,36 @@ def ensure_property_seller(user: User) -> None:
         raise HTTPException(status_code=403, detail="This account cannot list a property")
 
 
+def live_listing(database: Session, listing_id: uuid.UUID) -> PropertyListing | None:
+    """The listing, or None when there is none or it is archived (deleted)."""
+    listing = database.get(PropertyListing, listing_id)
+    return listing if listing and listing.deleted_at is None else None
+
+
 def owned_property_listing(database: Session, user: User, listing_id: uuid.UUID) -> PropertyListing:
     """A listing the caller owns, or 404 (never 403: ids cannot be probed)."""
-    listing = database.get(PropertyListing, listing_id)
+    listing = live_listing(database, listing_id)
     if not listing or listing.seller_id != user.id:
         raise HTTPException(status_code=404, detail=LISTING_NOT_FOUND)
     return listing
 
 
 def property_listing_payload(
-    listing: PropertyListing, seller: User | None = None, can_view_contact: bool = False, include_images: bool = True
+    listing: PropertyListing,
+    seller: User | None = None,
+    can_view_contact: bool = False,
+    include_images: bool = True,
+    *,
+    as_seller: bool,
 ) -> dict[str, Any]:
     """One listing as the API returns it; the seller's phone and e-mail only with
-    `can_view_contact`."""
+    `can_view_contact`. The Property ID reads SE-<code> to the seller (`as_seller`, from
+    the session, never the request) and BY-<code> to a buyer; the code is the same."""
+    prefix = SELL_REFERENCE_PREFIX if as_seller else BUY_REFERENCE_PREFIX
     payload: dict[str, Any] = {
         "id": listing.id,
+        "reference_code": listing.reference_code,
+        "property_reference": f"{prefix}{listing.reference_code}",
         "seller_id": listing.seller_id,
         "source_project_id": listing.source_project_id,
         "title": listing.title,
@@ -192,6 +215,11 @@ def listing_visible_to(listing: PropertyListing, user: User) -> bool:
     return listing.status in PROPERTY_PUBLIC_STATUSES and buyer_may_see_listing(listing, user)
 
 
+def reference_code_exhausted(error: IntegrityError) -> bool:
+    """Whether the database gave up issuing a Property ID (ten draws all taken)."""
+    return isinstance(error.orig, psycopg.Error) and error.orig.diag.constraint_name == REFERENCE_CODE_TAKEN
+
+
 def open_enquiry(database: Session, listing_id: uuid.UUID, buyer_id: uuid.UUID) -> PropertyEnquiry | None:
     """A pending or accepted enquiry from this buyer on this listing (a rejected one does
     not block a new one)."""
@@ -243,23 +271,32 @@ class PropertyListingService:
             # Always DRAFT: publishing is its own step.
             status=PROPERTY_STATUS_DRAFT,
         )
+        # The Property ID is issued by the database on this insert (models.py).
         self.database.add(listing)
-        self.database.flush()
+        try:
+            self.database.flush()
+        except IntegrityError as error:
+            if not reference_code_exhausted(error):
+                raise
+            self.database.rollback()
+            raise HTTPException(status_code=503, detail=NO_PROPERTY_ID) from error
         if payload.image_urls:
             replace_property_listing_images(self.database, listing, payload.image_urls)
         self.database.commit()
         self.database.refresh(listing)
-        return property_listing_payload(listing, user, can_view_contact=True)
+        return property_listing_payload(listing, user, can_view_contact=True, as_seller=True)
 
     def fetch_my_property_listings(self, status_filter: str | None, user: User) -> list[dict[str, Any]]:
         ensure_property_seller(user)
-        statement = select(PropertyListing).where(PropertyListing.seller_id == user.id)
+        statement = select(PropertyListing).where(
+            PropertyListing.seller_id == user.id, PropertyListing.deleted_at.is_(None)
+        )
         if status_filter:
             statement = statement.where(PropertyListing.status == status_filter)
         listings = self.database.scalars(
             statement.options(selectinload(PropertyListing.images)).order_by(desc(PropertyListing.created_at))
         ).all()
-        return [property_listing_payload(listing, user, can_view_contact=True) for listing in listings]
+        return [property_listing_payload(listing, user, can_view_contact=True, as_seller=True) for listing in listings]
 
     def browse_property_listings(
         self,
@@ -278,7 +315,11 @@ class PropertyListingService:
         base = apply_property_visibility(
             select(PropertyListing, User)
             .join(User, PropertyListing.seller_id == User.id)
-            .where(PropertyListing.status.in_(PROPERTY_PUBLIC_STATUSES), PropertyListing.seller_id != user.id),
+            .where(
+                PropertyListing.status.in_(PROPERTY_PUBLIC_STATUSES),
+                PropertyListing.seller_id != user.id,
+                PropertyListing.deleted_at.is_(None),
+            ),
             user,
         )
         # The Type and City choices are read before any filter narrows the rows.
@@ -327,13 +368,16 @@ class PropertyListingService:
             )
         ).all()
         return {
-            "listings": [property_listing_payload(listing, seller, can_view_contact=False) for listing, seller in rows],
+            "listings": [
+                property_listing_payload(listing, seller, can_view_contact=False, as_seller=False)
+                for listing, seller in rows
+            ],
             "property_types": sorted({value for value, _city in available if value}),
             "cities": sorted(available_cities.values(), key=str.lower),
         }
 
     def fetch_property_listing(self, listing_id: uuid.UUID, user: User) -> dict[str, Any]:
-        listing = self.database.get(PropertyListing, listing_id)
+        listing = live_listing(self.database, listing_id)
         if not listing:
             raise HTTPException(status_code=404, detail=LISTING_NOT_FOUND)
         is_seller = listing.seller_id == user.id
@@ -343,7 +387,7 @@ class PropertyListingService:
             raise HTTPException(status_code=404, detail=LISTING_NOT_FOUND)
         seller = self.database.get(User, listing.seller_id)
         can_view_contact = is_seller or (seller is not None and can_view_private_contact(self.database, user, seller))
-        return property_listing_payload(listing, seller, can_view_contact=can_view_contact)
+        return property_listing_payload(listing, seller, can_view_contact=can_view_contact, as_seller=is_seller)
 
     def update_property_listing(
         self, listing_id: uuid.UUID, payload: PropertyListingUpdate, user: User
@@ -360,7 +404,7 @@ class PropertyListingService:
             setattr(listing, field, value)
         self.database.commit()
         self.database.refresh(listing)
-        return property_listing_payload(listing, user, can_view_contact=True)
+        return property_listing_payload(listing, user, can_view_contact=True, as_seller=True)
 
     def update_property_listing_images(
         self, listing_id: uuid.UUID, payload: PropertyListingImagesUpdate, user: User
@@ -369,7 +413,7 @@ class PropertyListingService:
         replace_property_listing_images(self.database, listing, payload.image_urls)
         self.database.commit()
         self.database.refresh(listing)
-        return property_listing_payload(listing, user, can_view_contact=True)
+        return property_listing_payload(listing, user, can_view_contact=True, as_seller=True)
 
     def update_property_listing_status(
         self, listing_id: uuid.UUID, payload: PropertyListingStatusUpdate, user: User
@@ -392,12 +436,13 @@ class PropertyListingService:
             listing.sold_at = naive_utc_now()
         self.database.commit()
         self.database.refresh(listing)
-        return property_listing_payload(listing, user, can_view_contact=True)
+        return property_listing_payload(listing, user, can_view_contact=True, as_seller=True)
 
     def delete_property_listing(self, listing_id: uuid.UUID, user: User) -> dict[str, Any]:
         listing = owned_property_listing(self.database, user, listing_id)
-        # Its photos and enquiries go with it (CASCADE); the uploaded files stay.
-        self.database.delete(listing)
+        # Archived, not removed: its UUID, Property ID, photos and enquiries all stay,
+        # hidden from then on exactly as a removed listing was.
+        listing.deleted_at = naive_utc_now()
         self.database.commit()
         return {"deleted": True}
 
@@ -405,7 +450,7 @@ class PropertyListingService:
         self, listing_id: uuid.UUID, payload: PropertyRequestCreate | None, user: User
     ) -> dict[str, Any]:
         require_complete_profile(user)
-        listing = self.database.get(PropertyListing, listing_id)
+        listing = live_listing(self.database, listing_id)
         # Only a property on the market, and only one the buyer may see.
         if not listing or listing.status not in PROPERTY_PUBLIC_STATUSES:
             raise HTTPException(status_code=404, detail=LISTING_NOT_FOUND)

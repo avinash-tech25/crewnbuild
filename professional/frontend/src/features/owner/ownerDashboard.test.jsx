@@ -144,6 +144,17 @@ describe('House Owner dashboard: messages', () => {
 })
 
 describe('House Owner dashboard: profile and Buy & Sell', () => {
+  it('has Buy & Sell beside Projects in the navigation, lit on its own page', async () => {
+    const user = userEvent.setup()
+    openOwner('/owner')
+    const projectsTab = await screen.findByRole('button', { name: /^Projects/ }, FIND)
+    const buySellTab = screen.getByRole('button', { name: 'Buy & Sell' })
+    expect(projectsTab.parentElement.nextElementSibling?.contains(buySellTab) || projectsTab.nextElementSibling === buySellTab).toBe(true)
+    await user.click(buySellTab)
+    await waitFor(() => expect(location.current.pathname).toBe('/owner/buy-sell'))
+    expect(screen.getByRole('button', { name: 'Buy & Sell', current: 'page' })).toBeInTheDocument()
+  })
+
   it("shows the owner's own details", async () => {
     openOwner('/owner/profile', { 'GET /auth/phone/config': { data: { enabled: false } } })
     expect(await screen.findByText('Personal Information', {}, FIND)).toBeInTheDocument()

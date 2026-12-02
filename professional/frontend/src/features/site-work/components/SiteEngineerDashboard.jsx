@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
-import { CalendarDays, Camera, ChevronDown, ChevronLeft, ChevronRight, CirclePlay, DoorOpen, FileText, Film, History as HistoryIcon, Image as ImageIcon, Loader2, Lock, Plus, RefreshCw, RotateCcw, Save, Search, X } from 'lucide-react'
+import { CalendarDays, Camera, ChartNoAxesColumn, ChevronDown, ChevronLeft, ChevronRight, CirclePlay, ClipboardList, Coins, DoorOpen, FileText, Film, History as HistoryIcon, Image as ImageIcon, Layers, Loader2, Lock, Plus, RefreshCw, RotateCcw, Save, Search, Tractor, Users, X } from 'lucide-react'
 import { deleteProjectPhoto, fetchProjectPhotos, fetchProjectTimelineEntries, saveDailyWorkflow } from '../../projects/projectsApi.js'
 import { completionPercent, completionText, scheduleText } from '../../../shared/utils/projectProgress.js'
 import { fetchCostToolSummary } from '../../projects/costToolApi.js'
@@ -16,13 +16,22 @@ import BuilderCostAdjustments from '../../billing/subscription/BuilderCostAdjust
 import { fetchLaborDailyRecords, fetchProjectLaborRequests } from '../../labour/labourApi.js'
 import { fetchEquipmentUsage, fetchProjectEquipmentRequests } from '../../equipment/equipmentApi.js'
 import { agreedPurchases, canRecordOnDate, dailyCostSummary, hasResourceOnDate, labourRequestsForDate, recordForDate, rentalChargeForDate, rentalsForDate } from '../siteResources.js'
-import { LabourCards, PaymentsList, PurchasedEquipment, ReceivedMaterials, RentalCards, Tag } from './SiteDayResources.jsx'
+import { GroupHeading, LabourCards, PaymentsList, PurchasedEquipment, ReceivedMaterials, ReceivedToday, RentalCards, Tag } from './SiteDayResources.jsx'
 import { EMPTY_HISTORY_FILTERS, buildMaterialHistory, filterMaterialHistory, hasActiveFilters, isMaterialCostOverride, sortLatestFirst, summarizeMaterialHistory, todayUsageSummary, usageChanges } from '../siteMaterialHistory.js'
 import { SkeletonList } from '../../../shared/ui/Skeleton.jsx'
 
 const localDateKey = (value = new Date()) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
 const emptyForm = { work_title: '', activity_category: '', boq_reference: '', activity_unit: '', planned_quantity: '', completed_quantity: '', detailed_remarks: '', labour_worker_count: '', labour_cost: '', material_cost: '', equipment_cost: '', total_expenses: '', material_used: '', equipment_used: '', inspection_remarks: '' }
 const numericFields = new Set(['labour_worker_count', 'labour_cost', 'material_cost', 'equipment_cost', 'total_expenses'])
+// The stored work title holds at most this many characters (site_daily_records.work_type).
+const WORK_TITLE_MAX = 120
+// The site media the server accepts (upload_service.py). Picked files are checked here
+// first, so one the server would refuse never holds up the whole day's save.
+const MEDIA_RULES = {
+  photo: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 10 * 1024 * 1024, typeKey: 'se.media.errPhotoType', sizeKey: 'se.media.errPhotoSize' },
+  video: { types: ['video/mp4', 'video/quicktime', 'video/webm'], maxBytes: 100 * 1024 * 1024, typeKey: 'se.media.errVideoType', sizeKey: 'se.media.errVideoSize' },
+}
+const NO_MEDIA_ERRORS = { photo: [], video: [] }
 // Datalist suggestions for the BOQ activity fields. These are the standard
 // division and unit labels construction BOQs use; both inputs stay free text
 // and are merged with whatever this project has already recorded.
@@ -151,6 +160,61 @@ function FormSection({ title, aside = null, children }) {
     {children}
   </section>
 }
+// ---- The Site Engineer's day in tabs (everyone else reads one long page as before) ----
+const DAY_TABS = [
+  { id: 'work', labelKey: 'se.tab.work', icon: ClipboardList },
+  { id: 'materials', labelKey: 'se.tab.materials', icon: Layers },
+  { id: 'labour', labelKey: 'se.tab.labour', icon: Users },
+  { id: 'equipment', labelKey: 'se.tab.equipment', icon: Tractor },
+  { id: 'costs', labelKey: 'se.tab.costs', icon: ChartNoAxesColumn },
+]
+// Every panel stays mounted and is only hidden, so what is typed in one tab (a labour
+// card's attendance included) is never lost by opening another. Untabbed: as before.
+function DayPanel({ tab, activeTab, tabbed, children }) {
+  if (!tabbed) return <>{children}</>
+  return <div role="tabpanel" id={`se-tab-${tab}`} aria-labelledby={`se-tab-${tab}-button`} hidden={activeTab !== tab} className="space-y-4">{children}</div>
+}
+function ActivityCard({ icon: Icon, title, subtitle, children }) {
+  return <section aria-label={title} className="overflow-hidden rounded-xl border border-emerald-200 bg-white">
+    <div className="flex items-center gap-3 border-b border-emerald-100 bg-[#EEF7F1] px-4 py-3">
+      <Icon aria-hidden="true" className="h-7 w-7 shrink-0 text-[#1F7A3F]" strokeWidth={1.6} />
+      <div className="min-w-0"><h3 className="text-base font-extrabold text-slate-900">{title}</h3><p className="text-xs font-semibold text-slate-600">{subtitle}</p></div>
+    </div>
+    <div className="p-4">{children}</div>
+  </section>
+}
+function SummaryCard({ icon: Icon, label, value, sub = '', highlight = false }) {
+  return <div className={`flex min-w-0 items-center gap-3 rounded-xl border px-3 py-3 shadow-sm ${highlight ? 'border-emerald-200 bg-[#EEF7F1]' : 'border-slate-200 bg-white'}`}>
+    <Icon aria-hidden="true" className="h-8 w-8 shrink-0 text-[#1F7A3F]" strokeWidth={1.5} />
+    <div className="min-w-0">
+      <p className="text-xs font-bold leading-snug text-slate-600">{label}</p>
+      <p className={`break-words font-extrabold leading-snug text-slate-900 ${highlight ? 'text-lg' : 'text-[15px]'}`}>{value}</p>
+      {sub && <p className="break-words text-xs font-bold leading-snug text-slate-600">{sub}</p>}
+    </div>
+  </div>
+}
+const ACCORDION_TONES = { materials: 'border-sky-200 bg-[#F2F7FD]', labour: 'border-amber-200 bg-[#FDF8EF]', equipment: 'border-violet-200 bg-[#F7F4FD]' }
+const ACCORDION_ICON_TONES = { materials: 'text-[#1F7A3F]', labour: 'text-amber-600', equipment: 'text-violet-700' }
+const CHIP_TONES = { blue: 'border-sky-200 bg-sky-100 text-sky-800', green: 'border-emerald-200 bg-emerald-100 text-emerald-800', violet: 'border-violet-200 bg-violet-100 text-violet-800' }
+// A resource of the day, folded: its counts and cost; opened, what was recorded and the
+// way to its own tab, where it is entered (nothing is edited twice).
+function ResourceAccordion({ icon: Icon, tone, title, subtitle, chips, cost, openLabel, onOpen, children }) {
+  return <details className={`group rounded-xl border ${ACCORDION_TONES[tone]}`}>
+    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3">
+      <Icon aria-hidden="true" className={`h-7 w-7 shrink-0 ${ACCORDION_ICON_TONES[tone]}`} strokeWidth={1.6} />
+      <span className="min-w-0 flex-1"><span className="block text-base font-extrabold text-slate-900">{title}</span><span className="block text-xs font-semibold text-slate-600">{subtitle}</span></span>
+      <span className="flex flex-wrap items-center gap-2">
+        {chips.map(([label, chipTone]) => <span key={label} className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs font-extrabold ${CHIP_TONES[chipTone]}`}>{label}</span>)}
+        <span className="min-w-[6.5rem] whitespace-nowrap text-right text-sm font-extrabold text-slate-900">{cost}</span>
+        <ChevronDown aria-hidden="true" className="h-5 w-5 text-slate-600 transition group-open:rotate-180" />
+      </span>
+    </summary>
+    <div className="border-t border-slate-200/70 bg-white/80 px-4 py-2">
+      <div className="divide-y divide-slate-100">{children}</div>
+      <button type="button" onClick={onOpen} className="mb-1 mt-2 inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-extrabold text-[#1F7A3F] hover:bg-slate-50">{openLabel}<ChevronRight aria-hidden="true" className="h-3.5 w-3.5 rtl:rotate-180" /></button>
+    </div>
+  </details>
+}
 function GlanceStat({ label, value, sub = '' }) {
   return <div className="min-w-0 rounded-lg bg-slate-50 px-3 py-2">
     <p className="text-[10px] font-extrabold uppercase tracking-wide text-slate-500">{label}</p>
@@ -239,6 +303,15 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
   const { user } = useSelector((state) => state.auth)
   const { t, td } = useLanguage()
   const readOnly = user?.role !== 'ENGINEER'
+  // The Site Engineer works on their own record of the day only: another engineer's
+  // record (or its photos) on the same project and date is never loaded into this
+  // form. Builders and owners read the day as before.
+  const recordOf = (registers) => (readOnly
+    ? registers?.[0]
+    : (registers || []).find((item) => String(item.created_by_id) === String(user?.id))) || null
+  // The Site Engineer's own calendar groups the day's materials, labour, equipment and
+  // expenses into labelled blocks. Builders read the day exactly as before.
+  const engineerView = !readOnly
   const historyOnly = viewMode === 'logs'
   const [searchParams, setSearchParams] = useSearchParams()
   const [localProjectId, setLocalProjectId] = useState('')
@@ -274,11 +347,15 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
   // '' when idle, else the action being saved ('IN_PROGRESS' or 'CLOSED').
   const [saving, setSaving] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
+  // Picked photos / videos the server would refuse, one message per file.
+  const [mediaErrors, setMediaErrors] = useState(NO_MEDIA_ERRORS)
   // Which project + date the form currently holds. The form is only shown when
   // it matches the selection, so a slow load never shows the previous day's
   // values under the new date.
   const [loadedKey, setLoadedKey] = useState('')
   const [photoViewerIndex, setPhotoViewerIndex] = useState(null)
+  // The engineer's open tab; kept when the day is saved or reloaded.
+  const [activeTab, setActiveTab] = useState('work')
   const [usageSearch, setUsageSearch] = useState('')
   const [usedOnly, setUsedOnly] = useState(false)
   // The optional BOQ block starts open when the loaded day has BOQ values, and
@@ -307,7 +384,7 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
   const savedSnapshot = useRef({ form: emptyForm, usage: {} })
   const pendingTouch = useRef(null)
   const project = projectList.find((item) => String(item.id) === String(projectId))
-  const register = daySummary.registers?.[0] || null
+  const register = recordOf(daySummary.registers)
   const viewKey = `${projectId}|${workDate}`
   const dayReady = loadedKey === viewKey
 
@@ -331,7 +408,7 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
         setTimeline(photoRecords || [])
         setForm(emptyForm)
         setUsedToday({})
-        setPhotos([]); setVideos([]); setNotice(null)
+        setPhotos([]); setVideos([]); setMediaErrors(NO_MEDIA_ERRORS); setNotice(null)
         setLoadedKey(key)
         return true
       }
@@ -339,19 +416,33 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
       // A newer selection started while this one was loading: drop these results.
       if (seq !== requestSeq.current) return false
       setDaySummary(day); setAllSummary(all); setTimeline(entries || [])
-      const row = day.registers?.[0]
-      const sameDayTimeline = workDate ? (entries || []).find((item) => String(item.date).slice(0, 10) === workDate && item.title !== 'Material Request') || (entries || []).find((item) => String(item.date).slice(0, 10) === workDate) : null
-      const savedUsage = Object.fromEntries((day.materials || []).map((item) => [item.material, Number(item.used_today || 0)]))
-      const usageCost = (day.materials || []).reduce((sum, item) => sum + (Number(item.used_today || 0) || 0) * (Number(item.rate || 0) || 0), 0)
+      const row = recordOf(day.registers)
+      // `solo`: every record of the day is this one (a day with a single engineer, or
+      // no record yet), and the day loads exactly as before. Otherwise the day's totals
+      // and "used today" add up other engineers' records too, so only this engineer's
+      // own record and own material usage fill the form.
+      const solo = readOnly || (day.registers || []).every((item) => row && String(item.id) === String(row.id))
+      const ownUsed = {}
+      ;(day.material_usages || []).forEach((usage) => {
+        if (row && String(usage.register_id) === String(row.id)) ownUsed[usage.material] = (ownUsed[usage.material] || 0) + (Number(usage.quantity_used) || 0)
+      })
+      const savedUsage = Object.fromEntries((day.materials || []).map((item) => [item.material, solo ? Number(item.used_today || 0) : ownUsed[item.material] || 0]))
+      const usageCost = (day.materials || []).reduce((sum, item) => sum + (Number(savedUsage[item.material]) || 0) * (Number(item.rate || 0) || 0), 0)
+      const dayTotal = (value) => (solo ? value : 0)
       // A saved material cost equal to the usage total was the calculated
       // figure, so it is left blank and keeps following the quantities. Only a
       // different amount is kept as a typed override.
       const savedMaterialCost = Number(row?.material_cost || 0)
-      const nextForm = row ? { work_title: row.work_type || '', activity_category: row.activity_category || '', boq_reference: row.boq_reference || '', activity_unit: row.activity_unit || '', planned_quantity: row.planned_quantity ?? '', completed_quantity: row.completed_quantity ?? '', detailed_remarks: row.progress_note || '', labour_worker_count: Number(row.labour_worker_count || day.dashboard?.total_workers || 0), labour_cost: Number(row.labour_cost || day.dashboard?.labour_cost || 0), material_cost: isMaterialCostOverride(savedMaterialCost, usageCost) ? savedMaterialCost : '', equipment_cost: Number(row.equipment_cost || day.dashboard?.machinery_cost || 0), total_expenses: Number(row.total_expenses || day.dashboard?.expenses || 0), material_used: row.material_used || (day.material_usages || []).filter((item) => Number(item.quantity_used) > 0).map((item) => `${item.material} ${item.quantity_used} ${item.unit}`).join(', '), equipment_used: row.equipment_used || (day.machinery_usages || []).map((item) => `${item.machine} ${item.hours} hours`).join(', '), inspection_remarks: row.inspection_remarks || sameDayTimeline?.description || '' } : emptyForm
+      const nextForm = row ? { work_title: row.work_type || '', activity_category: row.activity_category || '', boq_reference: row.boq_reference || '', activity_unit: row.activity_unit || '', planned_quantity: row.planned_quantity ?? '', completed_quantity: row.completed_quantity ?? '', detailed_remarks: row.progress_note || '', labour_worker_count: Number(row.labour_worker_count || dayTotal(day.dashboard?.total_workers) || 0), labour_cost: Number(row.labour_cost || dayTotal(day.dashboard?.labour_cost) || 0), material_cost: isMaterialCostOverride(savedMaterialCost, usageCost) ? savedMaterialCost : '', equipment_cost: Number(row.equipment_cost || dayTotal(day.dashboard?.machinery_cost) || 0), total_expenses: Number(row.total_expenses || dayTotal(day.dashboard?.expenses) || 0),
+        // The notes and remarks are exactly what was saved. They used to be filled,
+        // when empty, with text built from the day's usage rows or the timeline
+        // (whose description is the work description, or "Daily site update"), and
+        // the next save stored that text as if the engineer had typed it.
+        material_used: row.material_used || '', equipment_used: row.equipment_used || '', inspection_remarks: row.inspection_remarks || '' } : emptyForm
       setForm(nextForm)
       setUsedToday(savedUsage)
       savedSnapshot.current = { form: nextForm, usage: savedUsage }
-      setPhotos([]); setVideos([]); setNotice(null); setFieldErrors({})
+      setPhotos([]); setVideos([]); setMediaErrors(NO_MEDIA_ERRORS); setNotice(null); setFieldErrors({})
       setBoqOpen(Boolean(nextForm.activity_category || nextForm.boq_reference || nextForm.activity_unit || String(nextForm.planned_quantity ?? '') !== '' || String(nextForm.completed_quantity ?? '') !== ''))
       setLoadedKey(key)
       return true
@@ -362,7 +453,8 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
     } finally {
       if (seq === requestSeq.current) setLoading(false)
     }
-  }, [projectId, workDate, photoOnly])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, workDate, photoOnly, readOnly, user?.id])
   useEffect(() => { refresh() }, [refresh])
   // Brings the opened day into view where it sits below the calendar (phones,
   // tablets, the owner's photo view). On desktop the day already sits beside
@@ -419,14 +511,25 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
     })
     return grouped
   }, [timeline, photoOnly])
+  // Material other engineers used on this project today. The server's "available"
+  // counts every record's usage of the day as still in hand; for this engineer's own
+  // form only their own usage is, as the server checks on save. Empty with one engineer.
+  const otherUsedToday = useMemo(() => {
+    const totals = {}
+    if (readOnly) return totals
+    ;(daySummary.material_usages || []).forEach((usage) => {
+      if (!register || String(usage.register_id) !== String(register.id)) totals[usage.material] = (totals[usage.material] || 0) + (Number(usage.quantity_used) || 0)
+    })
+    return totals
+  }, [daySummary, register, readOnly])
   const materials = useMemo(() => {
     const source = (daySummary.materials && daySummary.materials.length ? daySummary.materials : allSummary.materials) || []
     return source.map((item) => {
-      const available = Number(item.available ?? item.remaining ?? 0) || 0
+      const available = (Number(item.available ?? item.remaining ?? 0) || 0) - (otherUsedToday[item.material] || 0)
       const used = Number(usedToday[item.material] ?? item.used_today ?? 0) || 0
       return { ...item, available, usedToday: used, remaining: available - used }
     })
-  }, [daySummary, allSummary, usedToday])
+  }, [daySummary, allSummary, usedToday, otherUsedToday])
   // Every recorded use of every material on this project (not just this day).
   const historyEntries = useMemo(() => buildMaterialHistory(allSummary.materials || [], allSummary.registers || []), [allSummary.materials, allSummary.registers])
   // After a save, the materials it added or changed are marked so they rise to
@@ -455,7 +558,8 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
     : recordDates.includes(workDate) ? recordDates.indexOf(workDate) + 1 : null
   const uploadedMedia = useMemo(() => photoOnly
     ? (timeline || []).filter((item) => String(item.work_date || '').slice(0, 10) === workDate)
-    : (timeline || []).filter((item) => String(item.date).slice(0, 10) === workDate).flatMap((item) => item.images || []), [timeline, workDate, photoOnly])
+    // An engineer's day shows the photos and videos of their own record only.
+    : (timeline || []).filter((item) => String(item.date).slice(0, 10) === workDate && (readOnly || !item.created_by_id || String(item.created_by_id) === String(user?.id))).flatMap((item) => item.images || []), [timeline, workDate, photoOnly, readOnly, user?.id])
   // Photos keep their existing list and behaviour; videos are simply the
   // attachments the server reports as video, so old rows stay photos.
   const uploadedImages = useMemo(() => uploadedMedia.filter((item) => item.media_type !== 'video'), [uploadedMedia])
@@ -618,6 +722,8 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
   const selectCalendarDate = (dateKey) => {
     if (dateKey !== workDate && !confirmLeave()) return
     shouldFocusDailyRecord.current = true
+    // A day opens on its work, where the title field takes the focus.
+    setActiveTab('work')
     setWorkDate(dateKey)
     if (dateKey === workDate) {
       window.requestAnimationFrame(() => {
@@ -642,8 +748,28 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
   const discardChanges = () => {
     const saved = savedSnapshot.current
     setForm(saved.form); setUsedToday(saved.usage)
-    setPhotos([]); setVideos([]); setFieldErrors({}); setNotice(null)
+    setPhotos([]); setVideos([]); setMediaErrors(NO_MEDIA_ERRORS); setFieldErrors({}); setNotice(null)
     setResourceReset((count) => count + 1)
+  }
+  // Adds the picked files the server accepts to those already chosen (a phone's gallery
+  // often returns one photo per pick, and a new pick used to replace the earlier ones),
+  // skips one already chosen, and names each file the server would refuse. The input is
+  // cleared so the next pick always counts, even of the same file.
+  const pickMedia = (kind, input) => {
+    const rule = MEDIA_RULES[kind]
+    const accepted = []
+    const refused = []
+    ;[...(input.files || [])].forEach((file) => {
+      if (!rule.types.includes(file.type)) refused.push(t(rule.typeKey, { name: file.name }))
+      else if (file.size > rule.maxBytes) refused.push(t(rule.sizeKey, { name: file.name }))
+      else accepted.push(file)
+    })
+    input.value = ''
+    const sameFile = (first, second) => first.name === second.name && first.size === second.size && first.lastModified === second.lastModified
+    const addTo = (current) => [...current, ...accepted.filter((file) => !current.some((chosen) => sameFile(chosen, file)))]
+    if (kind === 'photo') setPhotos(addTo)
+    else setVideos(addTo)
+    setMediaErrors((current) => ({ ...current, [kind]: refused }))
   }
   const showHistoryFor = (material) => {
     setHistoryFilters({ ...EMPTY_HISTORY_FILTERS, material })
@@ -662,7 +788,9 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
   }
   const validate = () => {
     const errors = {}
-    if (!String(form.work_title || '').trim()) errors.work_title = t('se.form.errWorkTitle')
+    const title = String(form.work_title || '').trim()
+    if (!title) errors.work_title = t('se.form.errWorkTitle')
+    else if (title.length > WORK_TITLE_MAX) errors.work_title = t('se.form.errWorkTitleLength', { max: WORK_TITLE_MAX })
     const materialErrors = {}
     for (const item of materials) {
       const used = Number(usedToday[item.material] ?? 0) || 0
@@ -678,8 +806,9 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
     if (Object.keys(errors).length) {
       setFieldErrors(errors)
       notify(errors.work_title || t('se.form.errFix'), 'error')
-      if (errors.work_title) workTitleRef.current?.focus()
-      else if (errors.materials) { setUsageSearch(''); setUsedOnly(false) }
+      // The field to fix is brought into view, whichever tab is open.
+      if (errors.work_title) { setActiveTab('work'); window.requestAnimationFrame(() => workTitleRef.current?.focus()) }
+      else if (errors.materials) { setActiveTab('materials'); setUsageSearch(''); setUsedOnly(false) }
       return
     }
     if (action === 'CLOSED' && !window.confirm(t('se.form.confirmCloseDay'))) return
@@ -732,6 +861,78 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
     { key: 'open', label: t('ui.status.open'), tone: CELL_TONES.open },
   ]
 
+  // The day's work fields: one card in the engineer's tabs, the plain section for everyone else.
+  const workFields = <div className={engineerView ? 'grid gap-3 md:grid-cols-2' : 'grid gap-3'}>
+        <Field t={t} label={t('se.form.workTitle')} required={editable} error={fieldErrors.work_title}><Input ref={workTitleRef} value={form.work_title} onChange={(event) => update('work_title', event.target.value)} disabled={!editable} invalid={Boolean(fieldErrors.work_title)} placeholder={editable ? t('se.form.workTitlePlaceholder') : ''} maxLength={WORK_TITLE_MAX} /></Field>
+        <Field t={t} label={t('se.form.workDescription')} optional={editable}><TextArea value={form.detailed_remarks} onChange={(event) => update('detailed_remarks', event.target.value)} disabled={!editable} placeholder={editable ? t('se.form.workDescriptionPlaceholder') : ''} /></Field>
+        <Field t={t} label={t('se.inspectionRemarks')} optional={editable} wide={engineerView}><TextArea value={form.inspection_remarks} onChange={(event) => update('inspection_remarks', event.target.value)} disabled={!editable} placeholder={editable ? t('se.form.inspectionPlaceholder') : ''} /></Field>
+  </div>
+  // Site photos and videos: in the engineer's Work Done tab, after Equipment for everyone else.
+  const mediaSection = (
+    <FormSection title={t('se.form.sectionMedia')}>
+      <p className="mb-2 text-[11px] font-semibold text-slate-500">{t('se.res.photosHint')}</p>
+      {editable && <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand-300 bg-brand-50/50 px-3 text-sm font-bold text-brand-700 transition hover:bg-brand-50"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-600 text-white shadow-sm"><Plus className="h-5 w-5" /></span>{photos.length ? t('se.photosSelected', { count: photos.length }) : t('se.addSitePhotos')}<input type="file" accept={MEDIA_RULES.photo.types.join(',')} multiple onChange={(event) => pickMedia('photo', event.target)} className="sr-only" /></label>}
+      {mediaErrors.photo.length > 0 && <ul role="alert" className="mt-1.5 space-y-0.5 text-[11px] font-bold text-rose-600">{mediaErrors.photo.map((message) => <li key={message}>{message}</li>)}</ul>}
+      {photos.length > 0 && <div className="mt-2"><p className="mb-1 text-xs font-extrabold text-brand-700">{t('se.photosReady', { count: photos.length })}</p><div className="grid grid-cols-3 gap-2">{selectedPreviews.map((preview, index) => <div key={index} className="relative"><img src={preview} alt={t('se.selectedPhoto', { index: index + 1 })} className="h-20 w-full rounded-lg border border-slate-200 object-cover" /><button type="button" title={t('se.removePhoto')} aria-label={t('se.removePhoto')} onClick={() => setPhotos((current) => current.filter((_, i) => i !== index))} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-rose-600 text-white shadow-sm transition hover:bg-rose-700"><X className="h-3.5 w-3.5" /></button></div>)}</div></div>}
+      {uploadedImages.length > 0 && <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2"><p className="mb-1 px-1 text-xs font-extrabold text-emerald-700">✓ {t('se.photosUploaded', { count: uploadedImages.length })}</p><div className="grid grid-cols-3 gap-2">{uploadedImages.slice(0, 6).map((image, index) => <div key={image.id || image.image_url} className="relative"><button type="button" onClick={() => setPhotoViewerIndex(index)} className="block w-full"><img src={imageUrl(image.image_url)} alt={t('se.uploadedSitePhoto')} className="h-20 w-full rounded-lg border border-white object-cover" /></button>{editable && <button type="button" title={t('se.deletePhoto')} aria-label={t('se.deletePhoto')} onClick={() => deletePhoto(image)} disabled={Boolean(saving)} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-rose-600 text-white shadow-sm transition hover:bg-rose-700"><X className="h-3.5 w-3.5" /></button>}</div>)}</div><button type="button" onClick={() => setPhotoViewerIndex(0)} className="mt-2 inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-brand-200 bg-white px-4 text-xs font-extrabold text-brand-700 transition hover:bg-brand-50">{t('se.viewAllPhotos', { count: uploadedImages.length })}</button>{editable && <p className="mt-1.5 px-1 text-[10px] font-semibold text-slate-500">{t('se.tapToDelete')}</p>}</div>}
+      {!editable && uploadedImages.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs font-bold text-slate-400">{t('se.noSitePhotos')}</p>}
+      {/* Site videos. Same control and styling as Add Site Photos above. */}
+      {editable && <label className="mt-2 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand-300 bg-brand-50/50 px-3 text-sm font-bold text-brand-700 transition hover:bg-brand-50"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-600 text-white shadow-sm"><Plus className="h-5 w-5" /></span>{videos.length ? t('se.videosSelected', { count: videos.length }) : t('se.addSiteVideos')}<input type="file" accept={MEDIA_RULES.video.types.join(',')} multiple onChange={(event) => pickMedia('video', event.target)} className="sr-only" /></label>}
+      {mediaErrors.video.length > 0 && <ul role="alert" className="mt-1.5 space-y-0.5 text-[11px] font-bold text-rose-600">{mediaErrors.video.map((message) => <li key={message}>{message}</li>)}</ul>}
+      {videos.length > 0 && <div className="mt-2"><p className="mb-1 text-xs font-extrabold text-brand-700">{t('se.videosReady', { count: videos.length })}</p><div className="grid grid-cols-1 gap-2">{videos.map((video, index) => <div key={`${video.name}-${index}`} className="relative flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"><span className="truncate text-xs font-semibold text-slate-700">{video.name}</span><button type="button" title={t('se.removeVideo')} aria-label={t('se.removeVideo')} onClick={() => setVideos((current) => current.filter((_, i) => i !== index))} className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full bg-rose-600 text-white shadow-sm transition hover:bg-rose-700"><X className="h-3.5 w-3.5" /></button></div>)}</div></div>}
+      {uploadedVideos.length > 0 && <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2"><p className="mb-1 px-1 text-xs font-extrabold text-emerald-700">✓ {t('se.videosUploaded', { count: uploadedVideos.length })}</p><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{uploadedVideos.map((video) => <div key={video.id || video.image_url} className="relative"><video src={imageUrl(video.image_url)} controls preload="metadata" className="h-32 w-full rounded-lg border border-white bg-slate-900 object-cover" />{editable && <button type="button" title={t('se.deleteVideo')} aria-label={t('se.deleteVideo')} onClick={() => deletePhoto(video)} disabled={Boolean(saving)} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-rose-600 text-white shadow-sm transition hover:bg-rose-700"><X className="h-3.5 w-3.5" /></button>}</div>)}</div></div>}
+      {!editable && uploadedVideos.length === 0 && <p className="mt-2 rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs font-bold text-slate-400">{t('se.noSiteVideos')}</p>}
+    </FormSection>
+  )
+  // ---- The engineer's tabs: the six summary cards and the Work Done summaries ----
+  // Every figure is one this screen already computes for the day (the same values as
+  // the figures strip, the cost summary and the sections); nothing new is calculated.
+  const workers = dayLabour.length ? crew.present : Number(form.labour_worker_count) || 0
+  const equipmentCost = costSummary.rental + costSummary.otherEquipment
+  const workStatus = !register ? t('se.card.notRecorded') : ['CLOSED', 'COMPLETED'].includes(register.status) ? t('se.card.completed') : t('se.card.inProgress')
+  const progressValue = !project ? '—' : completionPercent(project) !== null ? completionText(project, t) : project.work_started !== true ? t('progress.scheduleNotStarted') : scheduleText(project, t) || '—'
+  const summaryCards = <>
+    <SummaryCard icon={ClipboardList} label={t('se.card.workStatus')} value={workStatus} sub={register && form.work_title ? td(form.work_title) : ''} />
+    <SummaryCard icon={ChartNoAxesColumn} label={t('se.card.projectProgress')} value={progressValue} sub={activitySummary.percent !== null ? `${t('se.activityProgress')}: ${activitySummary.percent}%` : ''} />
+    <SummaryCard icon={Layers} label={t('se.card.materialsUsed')} value={usage.usedCount ? t('se.card.materialCount', { count: usage.usedCount }) : t('se.glance.none')} sub={usage.usedCount ? money(materialCost, country) : ''} />
+    <SummaryCard icon={Users} label={t('se.card.labour')} value={t('se.card.workers', { count: workers })} sub={dayLabour.length ? t('se.res.presentOf', { present: crew.present, allocated: crew.allocated }) : ''} />
+    <SummaryCard icon={Tractor} label={t('se.card.equipment')} value={t('se.card.rentals', { count: dayRentals.length })} sub={money(equipmentCost, country)} />
+    <SummaryCard icon={Coins} label={t('se.card.dayTotal')} value={money(costSummary.total, country)} highlight />
+  </>
+  const usedMaterials = materials.filter((item) => item.usedToday > 0)
+  const summaryLine = 'flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-xs'
+  const nothingYet = <p className="py-1.5 text-xs font-bold text-slate-400">{t('se.acc.nothing')}</p>
+  const resourceSummaries = <div className="space-y-2.5">
+    <ResourceAccordion icon={Layers} tone="materials" title={t('se.acc.materials')} subtitle={t('se.acc.materialsSub')}
+      chips={[[t('se.acc.received', { count: receivedOrders.length }), 'blue'], [t('se.acc.used', { count: usage.usedCount }), 'green']]}
+      cost={t('se.acc.cost', { amount: money(costSummary.material, country) })} openLabel={t('se.acc.openTab', { tab: t('se.tab.materials') })} onOpen={() => setActiveTab('materials')}>
+      {usedMaterials.length || receivedOrders.length ? <>
+        {usedMaterials.map((item) => <p key={`used-${item.material}`} className={summaryLine}><span className="font-bold text-slate-800">{t('se.acc.usedItem', { name: td(item.material) })}</span><span className="tabular-nums font-extrabold text-slate-900">{formatQty(item.usedToday)} {unitLabel(item.unit)}{Number(item.rate) > 0 ? ` · ${money(item.usedToday * Number(item.rate), country)}` : ''}</span></p>)}
+        {receivedOrders.map((order) => <p key={`received-${order.id}`} className={summaryLine}><span className="font-bold text-slate-800">{t('se.acc.receivedItem', { name: td(order.material_name) })}</span><span className="tabular-nums font-extrabold text-slate-900">{formatQty(order.quantity)} {unitLabel(order.unit)}</span></p>)}
+      </> : nothingYet}
+    </ResourceAccordion>
+    <ResourceAccordion icon={Users} tone="labour" title={t('se.acc.labour')} subtitle={t('se.acc.labourSub')}
+      chips={[[t('se.acc.workers', { count: workers }), 'violet']]}
+      cost={t('se.acc.labourCost', { amount: money(costSummary.labour, country) })} openLabel={t('se.acc.openTab', { tab: t('se.tab.labour') })} onOpen={() => setActiveTab('labour')}>
+      {dayLabour.length ? dayLabour.map((request) => {
+        const record = recordForDate(supplyLogs.labour[request.id] || [], workDate)
+        const present = record ? Number(record.present_count || 0) + Number(record.half_day_count || 0) : 0
+        return <p key={request.id} className={summaryLine}><span className="font-bold text-slate-800">{td(request.trade)} · {td(request.supplier_name || '')}</span><span className="tabular-nums font-extrabold text-slate-900">{record ? t('se.res.presentOf', { present, allocated: Number(request.workers_allocated || 0) }) : t('labor.attendance.notRecorded')}</span></p>
+      }) : Number(form.labour_worker_count) > 0 ? <p className={summaryLine}><span className="font-bold text-slate-800">{t('se.form.workers')}</span><span className="tabular-nums font-extrabold text-slate-900">{Number(form.labour_worker_count)}</span></p> : nothingYet}
+    </ResourceAccordion>
+    <ResourceAccordion icon={Tractor} tone="equipment" title={t('se.acc.equipment')} subtitle={t('se.acc.equipmentSub')}
+      chips={[[t('se.acc.rented', { count: dayRentals.length }), 'violet']]}
+      cost={t('se.acc.cost', { amount: money(equipmentCost, country) })} openLabel={t('se.acc.openTab', { tab: t('se.tab.equipment') })} onOpen={() => setActiveTab('equipment')}>
+      {dayRentals.length || form.equipment_used || costSummary.otherEquipment > 0 ? <>
+        {dayRentals.map((rental, index) => {
+          const log = recordForDate(supplyLogs.equipment[rental.id] || [], workDate, 'usage_date')
+          const charge = rentalCharges[index]
+          return <p key={rental.id} className={summaryLine}><span className="font-bold text-slate-800">{td(rental.item_name || '')} · {td(rental.supplier_name || '')}</span><span className="tabular-nums font-extrabold text-slate-900">{log ? t('se.acc.hours', { hours: formatQty(log.hours_used) }) : t('se.acc.noHours')}{charge?.amount != null ? ` · ${money(charge.amount, country)}` : ''}</span></p>
+        })}
+        {(form.equipment_used || costSummary.otherEquipment > 0) && <p className={summaryLine}><span className="font-bold text-slate-800">{t('se.res.otherOwned')}{form.equipment_used ? `: ${form.equipment_used}` : ''}</span><span className="tabular-nums font-extrabold text-slate-900">{money(costSummary.otherEquipment, country)}</span></p>}
+      </> : nothingYet}
+    </ResourceAccordion>
+  </div>
   return <div className="space-y-4 bg-[#FEF9F3]">
     {/* The project picker shows only when there is more than one project to
         pick; with a single project the effect above selects it automatically. */}
@@ -865,6 +1066,9 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
       ) : (
         <div className="space-y-4 p-4 sm:p-5">
           {/* The day at a glance: what was recorded, what it used, how far along. */}
+          {/* The day at a glance: the engineer's six summary cards, or the figures strip
+              everyone else reads as before. */}
+          {engineerView ? <div className="grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-6">{summaryCards}</div> : <>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-6">
             <GlanceStat label={t('se.glance.work')} value={form.work_title ? td(form.work_title) : t('se.glance.noWork')} />
             {/* Completion while it can be measured; until then the schedule,
@@ -875,16 +1079,17 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
             <GlanceStat label={t('se.res.glanceEquipment')} value={money(costSummary.rental + costSummary.otherEquipment, country)} sub={costSummary.unpricedRentals ? t('se.res.unpricedShort', { count: costSummary.unpricedRentals }) : dayRentals.length ? t('se.res.rentalCount', { count: dayRentals.length }) : ''} />
             <GlanceStat label={t('se.res.dayTotal')} value={money(costSummary.total, country)} sub={paidOutToday > 0 ? t('se.res.paidOutShort', { amount: money(paidOutToday, country) }) : ''} />
           </div>
+          </>}
           {supply.error && <Notice notice={{ text: supply.error, tone: 'error' }} />}
+          {/* The engineer's day in five tabs over one record and one save. */}
+          {engineerView && <div role="tablist" aria-label={t('se.tab.label')} className="flex overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+            {DAY_TABS.map(({ id, labelKey, icon: Icon }) => <button key={id} id={`se-tab-${id}-button`} type="button" role="tab" aria-selected={activeTab === id} aria-controls={`se-tab-${id}`} onClick={() => setActiveTab(id)} className={`flex flex-[1_0_auto] items-center justify-center gap-2 whitespace-nowrap border-r border-slate-200 px-4 py-2.5 text-sm font-extrabold transition last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 ${activeTab === id ? 'rounded-xl bg-[#1F7A3F] text-white' : 'text-slate-800 hover:bg-slate-50'}`}><Icon aria-hidden="true" className="h-[18px] w-[18px]" />{t(labelKey)}</button>)}
+          </div>}
+          <DayPanel tab="work" activeTab={activeTab} tabbed={engineerView}>
           {editable && <p className="text-[11px] font-semibold text-slate-500"><span className="text-rose-600">*</span> {t('se.form.requiredHint')}</p>}
-
-          <FormSection title={t('se.form.sectionWork')}>
-            <div className="grid gap-3">
-              <Field t={t} label={t('se.form.workTitle')} required={editable} error={fieldErrors.work_title}><Input ref={workTitleRef} value={form.work_title} onChange={(event) => update('work_title', event.target.value)} disabled={!editable} invalid={Boolean(fieldErrors.work_title)} placeholder={editable ? t('se.form.workTitlePlaceholder') : ''} maxLength={200} /></Field>
-              <Field t={t} label={t('se.form.workDescription')} optional={editable}><TextArea value={form.detailed_remarks} onChange={(event) => update('detailed_remarks', event.target.value)} disabled={!editable} placeholder={editable ? t('se.form.workDescriptionPlaceholder') : ''} /></Field>
-              <Field t={t} label={t('se.inspectionRemarks')} optional={editable}><TextArea value={form.inspection_remarks} onChange={(event) => update('inspection_remarks', event.target.value)} disabled={!editable} placeholder={editable ? t('se.form.inspectionPlaceholder') : ''} /></Field>
-            </div>
-          </FormSection>
+          {engineerView
+            ? <ActivityCard icon={ClipboardList} title={t('se.work.title')} subtitle={t('se.work.subtitle')}>{workFields}</ActivityCard>
+            : <FormSection title={t('se.form.sectionWork')}>{workFields}</FormSection>}
 
           <FormSection title={t('se.form.sectionProgress')}>
             <div className="grid gap-3 md:grid-cols-2">
@@ -934,20 +1139,29 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
               </div>
             </details>
           </FormSection>
+          {engineerView && mediaSection}
+          {engineerView && resourceSummaries}
+          </DayPanel>
 
+          <DayPanel tab="materials" activeTab={activeTab} tabbed={engineerView}>
           <FormSection title={t('se.form.sectionMaterials')} aside={materials.length > 0 && <p className="text-xs font-bold text-slate-500">{t('se.mat.summary', { used: usage.usedCount, total: usage.stockCount })}{usage.cost > 0 ? ` · ${money(usage.cost, country)}` : ''}</p>}>
+            {engineerView && <GroupHeading title={t('se.res.consumedToday')} />}
             {materials.length > 0 && editable && <div className="mb-3 flex flex-wrap items-center gap-2">
               <label className="relative min-w-0 flex-1"><span className="sr-only">{t('se.mat.search')}</span><Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" /><input type="search" value={usageSearch} onChange={(event) => setUsageSearch(event.target.value)} placeholder={t('se.mat.search')} className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs font-semibold outline-none focus:border-brand-500" /></label>
               <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-extrabold text-slate-700"><input type="checkbox" checked={usedOnly} onChange={(event) => setUsedOnly(event.target.checked)} className="h-4 w-4 accent-[#03572E]" />{t('se.mat.usedOnly')}</label>
             </div>}
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full min-w-[520px] border-collapse text-sm">
+              <table className={`w-full min-w-[520px] border-collapse text-sm ${engineerView ? 'sm:min-w-[680px]' : ''}`}>
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
                     <th scope="col" className="px-3 py-2 text-left">{t('se.material')}</th>
                     <th scope="col" className="px-3 py-2 text-right">{t('se.rate')}</th>
                     <th scope="col" className="px-3 py-2 text-right">{t('se.usedToday')}</th>
                     <th scope="col" className="px-3 py-2 text-right">{t('dash.contractor.amount')}</th>
+                    {/* Available: stock before this engineer's usage today. Left: after it.
+                        Wide screens only; a phone keeps the line under the name. */}
+                    {engineerView && <th scope="col" className="hidden px-3 py-2 text-right sm:table-cell">{t('se.res.availableCol')}</th>}
+                    {engineerView && <th scope="col" className="hidden px-3 py-2 text-right sm:table-cell">{t('se.res.leftCol')}</th>}
                     <th scope="col" className="px-3 py-2 text-right">{t('se.statusCol')}</th>
                   </tr>
                 </thead>
@@ -962,7 +1176,7 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
                         <td className="px-3 py-2.5 text-left align-top">
                           <p className="font-extrabold text-slate-900">{td(item.material)}</p>
                           {(item.specification || item.supplier_name) && <p className="text-[11px] font-semibold text-slate-500">{[item.specification ? td(item.specification) : '', item.supplier_name ? td(item.supplier_name) : ''].filter(Boolean).join(' · ')}</p>}
-                          <p className="text-[11px] font-semibold text-slate-500">{usedQty > 0 ? t('se.mat.leftAfter', { qty: formatQty(item.remaining), unit: unitLabel(item.unit) }) : t('se.mat.inStock', { qty: formatQty(item.available), unit: unitLabel(item.unit) })}</p>
+                          <p className={`text-[11px] font-semibold text-slate-500 ${engineerView ? 'sm:hidden' : ''}`}>{usedQty > 0 ? t('se.mat.leftAfter', { qty: formatQty(item.remaining), unit: unitLabel(item.unit) }) : t('se.mat.inStock', { qty: formatQty(item.available), unit: unitLabel(item.unit) })}</p>
                           {rowError && <p role="alert" className="text-[11px] font-bold text-rose-600">{rowError}</p>}
                           {historyEntries.some((entry) => entry.material === item.material) && <button type="button" onClick={() => showHistoryFor(item.material)} className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-extrabold text-brand-700 hover:underline"><HistoryIcon className="h-3 w-3" />{t('se.mat.viewHistory')}</button>}
                         </td>
@@ -975,18 +1189,21 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
                           )}
                         </td>
                         <td className="px-3 py-2.5 text-right align-top font-extrabold text-slate-900">{rate > 0 && usedQty > 0 ? money(usedQty * rate, country) : <span className="text-slate-400">—</span>}</td>
+                        {engineerView && <td data-testid="stock-available" className="hidden px-3 py-2.5 text-right align-top font-bold tabular-nums text-slate-600 sm:table-cell">{formatQty(item.available)} <span className="text-[10px] text-slate-400">{unitLabel(item.unit)}</span></td>}
+                        {engineerView && <td data-testid="stock-left" className="hidden px-3 py-2.5 text-right align-top font-extrabold tabular-nums text-slate-900 sm:table-cell">{formatQty(item.remaining)} <span className="text-[10px] text-slate-400">{unitLabel(item.unit)}</span></td>}
                         <td className="px-3 py-2.5 text-right align-top"><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-extrabold ${STOCK_TONES[stockKey]}`}>{t(`se.stock.${stockKey}`)}</span></td>
                       </tr>
                     )
                   })}
                   {!usageRows.length && (
-                    <tr><td colSpan="5" className="px-4 py-6 text-center text-xs font-bold text-slate-400">
+                    <tr><td colSpan={engineerView ? 7 : 5} className="px-4 py-6 text-center text-xs font-bold text-slate-400">
                       {!materials.length ? t('se.noMaterials') : usageSearch.trim() ? <>{t('se.mat.noMatch')} <button type="button" onClick={() => setUsageSearch('')} className="text-brand-700 underline">{t('se.mat.clearSearch')}</button></> : t('se.mat.noneUsed')}
                     </td></tr>
                   )}
                 </tbody>
               </table>
             </div>
+            {engineerView && <ReceivedToday orders={receivedOrders} country={country} unitLabel={unitLabel} formatTime={formatDisplayTime} />}
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               {/* Total material cost for the day. It follows the quantities
                   above; a different amount can still be typed, as before. */}
@@ -998,13 +1215,15 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
               </Field>
               <Field t={t} label={t('se.form.materialNotes')} optional={editable} hint={editable ? t('se.form.materialNotesHint') : ''}><Input value={form.material_used} onChange={(event) => update('material_used', event.target.value)} disabled={!editable} /></Field>
             </div>
-            <ReceivedMaterials orders={receivedOrders} country={country} unitLabel={unitLabel} />
+            {!engineerView && <ReceivedMaterials orders={receivedOrders} country={country} unitLabel={unitLabel} />}
           </FormSection>
+          </DayPanel>
 
+          <DayPanel tab="labour" activeTab={activeTab} tabbed={engineerView}>
           <FormSection title={t('se.form.sectionLabour')} aside={dayLabour.length > 0 && <p className="text-xs font-bold text-slate-500">{t('se.res.presentOf', { present: crew.present, allocated: crew.allocated })}</p>}>
             {/* Supplier crews: one card per accepted labour request covering this
                 date. Attendance saves straight to the labour-supply endpoint. */}
-            {supplyReady ? <LabourCards requests={dayLabour} date={workDate} recordsById={supplyLogs.labour} canRecord={canRecord} onSaved={loadLabourLogs} onDirtyChange={markResourceDirty} resetSignal={resourceReset} /> : <p className="flex items-center gap-2 py-3 text-xs font-bold text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />{t('se.res.loading')}</p>}
+            {supplyReady ? <LabourCards requests={dayLabour} date={workDate} recordsById={supplyLogs.labour} canRecord={canRecord} onSaved={loadLabourLogs} onDirtyChange={markResourceDirty} resetSignal={resourceReset} engineerView={engineerView} /> : <p className="flex items-center gap-2 py-3 text-xs font-bold text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />{t('se.res.loading')}</p>}
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               <Field t={t} label={t('se.form.workers')}><Input type="number" inputMode="numeric" min="0" value={form.labour_worker_count} onChange={(event) => update('labour_worker_count', event.target.value)} disabled={!editable} /></Field>
               {/* Labour requests store no agreed rate, so the day's labour cost is
@@ -1013,33 +1232,28 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
             </div>
             <PaymentsList payments={daySummary.payments || []} country={country} />
           </FormSection>
+          </DayPanel>
 
-          <FormSection title={t('se.form.sectionEquipment')} aside={dayRentals.length > 0 && <p className="text-xs font-bold text-slate-500">{t('se.res.rentalsToday', { amount: money(costSummary.rental, country) })}</p>}>
+          <DayPanel tab="equipment" activeTab={activeTab} tabbed={engineerView}>
+          <FormSection title={engineerView ? t('se.res.sectionEquipment') : t('se.form.sectionEquipment')} aside={dayRentals.length > 0 && <p className="text-xs font-bold text-slate-500">{t('se.res.rentalsToday', { amount: money(costSummary.rental, country) })}</p>}>
             {/* Supplier rentals covering this date, charged by their agreed terms. */}
+            {engineerView && <GroupHeading title={`${t('se.res.rented')} (${dayRentals.length})`} />}
             {supplyReady ? <RentalCards rentals={dayRentals} date={workDate} logsById={supplyLogs.equipment} canRecord={canRecord} country={country} onSaved={loadRentalLogs} onDirtyChange={markResourceDirty} resetSignal={resourceReset} /> : <p className="flex items-center gap-2 py-3 text-xs font-bold text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />{t('se.res.loading')}</p>}
-            {purchases.length > 0 && <div className="mt-3"><PurchasedEquipment purchases={purchases} country={country} /></div>}
+            {purchases.length > 0 && <div className="mt-3">{engineerView && <GroupHeading title={`${t('se.res.purchased')} (${purchases.length})`} aside={<Tag>{t('se.res.notInTotal')}</Tag>} />}<PurchasedEquipment purchases={purchases} country={country} engineerView={engineerView} /></div>}
             {/* Anything not rented through a supplier above. Kept separate so a
                 rental is never charged twice. */}
-            <div className="mt-3 grid gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3 md:grid-cols-2">
+            {engineerView && <div className="mt-3"><GroupHeading title={t('se.res.otherOwned')} /></div>}
+            <div className={`${engineerView ? '' : 'mt-3 '}grid gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3 md:grid-cols-2`}>
               <Field t={t} label={t('se.res.otherEquipment')} optional={editable} hint={editable ? t('se.res.otherEquipmentHint') : ''}><Input value={form.equipment_used} onChange={(event) => update('equipment_used', event.target.value)} disabled={!editable} placeholder={editable ? t('se.form.equipmentPlaceholder') : ''} /></Field>
               <Field t={t} label={<span className="inline-flex items-center gap-1.5">{t('se.res.otherEquipmentCost')}<Tag tone="entered">{t('se.res.entered')}</Tag></span>}><Input type="number" min="0" step="any" value={form.equipment_cost} onChange={(event) => update('equipment_cost', event.target.value)} disabled={!editable} /><BudgetInWords value={form.equipment_cost} country={country} /></Field>
             </div>
           </FormSection>
+          </DayPanel>
 
-          <FormSection title={t('se.form.sectionMedia')}>
-            <p className="mb-2 text-[11px] font-semibold text-slate-500">{t('se.res.photosHint')}</p>
-            {editable && <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand-300 bg-brand-50/50 px-3 text-sm font-bold text-brand-700 transition hover:bg-brand-50"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-600 text-white shadow-sm"><Plus className="h-5 w-5" /></span>{photos.length ? t('se.photosSelected', { count: photos.length }) : t('se.addSitePhotos')}<input type="file" accept="image/*" multiple onChange={(event) => setPhotos([...event.target.files])} className="sr-only" /></label>}
-            {photos.length > 0 && <div className="mt-2"><p className="mb-1 text-xs font-extrabold text-brand-700">{t('se.photosReady', { count: photos.length })}</p><div className="grid grid-cols-3 gap-2">{selectedPreviews.map((preview, index) => <div key={index} className="relative"><img src={preview} alt={t('se.selectedPhoto', { index: index + 1 })} className="h-20 w-full rounded-lg border border-slate-200 object-cover" /><button type="button" title={t('se.removePhoto')} aria-label={t('se.removePhoto')} onClick={() => setPhotos((current) => current.filter((_, i) => i !== index))} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-rose-600 text-white shadow-sm transition hover:bg-rose-700"><X className="h-3.5 w-3.5" /></button></div>)}</div></div>}
-            {uploadedImages.length > 0 && <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2"><p className="mb-1 px-1 text-xs font-extrabold text-emerald-700">✓ {t('se.photosUploaded', { count: uploadedImages.length })}</p><div className="grid grid-cols-3 gap-2">{uploadedImages.slice(0, 6).map((image, index) => <div key={image.id || image.image_url} className="relative"><button type="button" onClick={() => setPhotoViewerIndex(index)} className="block w-full"><img src={imageUrl(image.image_url)} alt={t('se.uploadedSitePhoto')} className="h-20 w-full rounded-lg border border-white object-cover" /></button>{editable && <button type="button" title={t('se.deletePhoto')} aria-label={t('se.deletePhoto')} onClick={() => deletePhoto(image)} disabled={Boolean(saving)} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-rose-600 text-white shadow-sm transition hover:bg-rose-700"><X className="h-3.5 w-3.5" /></button>}</div>)}</div><button type="button" onClick={() => setPhotoViewerIndex(0)} className="mt-2 inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-brand-200 bg-white px-4 text-xs font-extrabold text-brand-700 transition hover:bg-brand-50">{t('se.viewAllPhotos', { count: uploadedImages.length })}</button>{editable && <p className="mt-1.5 px-1 text-[10px] font-semibold text-slate-500">{t('se.tapToDelete')}</p>}</div>}
-            {!editable && uploadedImages.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs font-bold text-slate-400">{t('se.noSitePhotos')}</p>}
-            {/* Site videos. Same control and styling as Add Site Photos above. */}
-            {editable && <label className="mt-2 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand-300 bg-brand-50/50 px-3 text-sm font-bold text-brand-700 transition hover:bg-brand-50"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-600 text-white shadow-sm"><Plus className="h-5 w-5" /></span>{videos.length ? t('se.videosSelected', { count: videos.length }) : t('se.addSiteVideos')}<input type="file" accept="video/mp4,video/quicktime,video/webm" multiple onChange={(event) => setVideos([...event.target.files])} className="sr-only" /></label>}
-            {videos.length > 0 && <div className="mt-2"><p className="mb-1 text-xs font-extrabold text-brand-700">{t('se.videosReady', { count: videos.length })}</p><div className="grid grid-cols-1 gap-2">{videos.map((video, index) => <div key={`${video.name}-${index}`} className="relative flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"><span className="truncate text-xs font-semibold text-slate-700">{video.name}</span><button type="button" title={t('se.removeVideo')} aria-label={t('se.removeVideo')} onClick={() => setVideos((current) => current.filter((_, i) => i !== index))} className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full bg-rose-600 text-white shadow-sm transition hover:bg-rose-700"><X className="h-3.5 w-3.5" /></button></div>)}</div></div>}
-            {uploadedVideos.length > 0 && <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2"><p className="mb-1 px-1 text-xs font-extrabold text-emerald-700">✓ {t('se.videosUploaded', { count: uploadedVideos.length })}</p><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{uploadedVideos.map((video) => <div key={video.id || video.image_url} className="relative"><video src={imageUrl(video.image_url)} controls preload="metadata" className="h-32 w-full rounded-lg border border-white bg-slate-900 object-cover" />{editable && <button type="button" title={t('se.deleteVideo')} aria-label={t('se.deleteVideo')} onClick={() => deletePhoto(video)} disabled={Boolean(saving)} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-rose-600 text-white shadow-sm transition hover:bg-rose-700"><X className="h-3.5 w-3.5" /></button>}</div>)}</div></div>}
-            {!editable && uploadedVideos.length === 0 && <p className="mt-2 rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs font-bold text-slate-400">{t('se.noSiteVideos')}</p>}
-          </FormSection>
+          {!engineerView && mediaSection}
 
-          <FormSection title={t('se.res.sectionOtherExpenses')}>
+          <DayPanel tab="costs" activeTab={activeTab} tabbed={engineerView}>
+          <FormSection title={engineerView ? t('se.res.sectionOtherSiteExpenses') : t('se.res.sectionOtherExpenses')}>
             <div className="grid gap-3 md:grid-cols-2">
               <Field t={t} label={<span className="inline-flex items-center gap-1.5">{t('se.form.otherExpenses')}<Tag tone="entered">{t('se.res.entered')}</Tag></span>}><Input type="number" min="0" step="any" value={form.total_expenses} onChange={(event) => update('total_expenses', event.target.value)} disabled={!editable} /><BudgetInWords value={form.total_expenses} country={country} /></Field>
             </div>
@@ -1069,6 +1283,7 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
           {user?.role === 'BUILDER' && register?.id && (
             <BuilderCostAdjustments registerId={register.id} money={(value) => money(Number(value || 0), project?.project_country)} />
           )}
+          </DayPanel>
         </div>
       )}
         {dayReady && loadError && <Notice notice={{ text: loadError, tone: 'error' }} className="mx-4 mb-4 sm:mx-5"><button type="button" onClick={refresh} className="rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-extrabold">{t('se.form.retry')}</button></Notice>}
@@ -1077,7 +1292,7 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
           <div className="flex min-h-9 items-center gap-2">{dirty && <><span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-brand-800"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-brand-500" />{t('se.form.unsaved')}</span><button type="button" onClick={discardChanges} disabled={Boolean(saving)} className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-extrabold text-slate-700 hover:bg-slate-50 disabled:opacity-40">{t('se.form.discard')}</button></>}</div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button type="button" onClick={() => save('CLOSED')} disabled={Boolean(saving)} title={t('se.form.closeDayHint')} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-extrabold text-slate-800 hover:bg-slate-50 disabled:opacity-40">{saving === 'CLOSED' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}{saving === 'CLOSED' ? t('se.form.saving') : t('se.form.closeDay')}</button>
-            <button type="button" onClick={() => save('IN_PROGRESS')} disabled={Boolean(saving)} className="inline-flex h-11 min-w-40 items-center justify-center gap-2 rounded-xl border-2 border-brand-600 bg-brand-500 px-5 text-sm font-extrabold text-slate-950 shadow-sm disabled:opacity-40">{saving === 'IN_PROGRESS' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving === 'IN_PROGRESS' ? t('se.form.saving') : t('se.form.saveProgress')}</button>
+            <button type="button" onClick={() => save('IN_PROGRESS')} disabled={Boolean(saving)} className="inline-flex h-11 min-w-40 items-center justify-center gap-2 rounded-xl border-2 border-[#1F7A3F] bg-[#1F7A3F] px-5 text-sm font-extrabold text-white shadow-sm hover:bg-[#186433] disabled:opacity-40">{saving === 'IN_PROGRESS' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving === 'IN_PROGRESS' ? t('se.form.saving') : t('se.form.saveProgress')}</button>
           </div>
         </footer>}
         {!editable && !readOnly && dayReady && <p className="rounded-b-2xl border-t border-brand-100 bg-brand-50 px-5 py-3 text-sm font-bold text-brand-800">{historyOnly ? t('se.readOnlyLogs') : t('se.readOnlyDay')}{!historyOnly && recordableResources ? ` ${t('se.res.pastDayHint')}` : ''}</p>}

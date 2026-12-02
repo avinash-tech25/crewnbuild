@@ -109,6 +109,9 @@ def test_a_seller_manages_only_its_own_listings(client: TestClient, database: Se
         assert (answer.status_code, detail(answer)) == (404, "Property listing not found")
     assert detail(stores.get("/property-listings/mine")) == "This account cannot list a property"
     assert seller.delete(base).json() == {"deleted": True}
+    # The old answers after a delete: gone for the seller too, and a second delete is 404.
+    assert seller.get("/property-listings/mine").json() == []
+    assert detail(seller.delete(base)) == "Property listing not found"
 
 
 def test_buyers_browse_enquire_and_the_seller_answers(client: TestClient, database: Session) -> None:
@@ -169,4 +172,6 @@ def test_buyers_browse_enquire_and_the_seller_answers(client: TestClient, databa
     )  # a rejected one blocks nothing
 
     assert seller.delete(f"/property-listings/{listing['id']}").json() == {"deleted": True}
-    assert database.scalar(select(func.count(PropertyEnquiry.id))) == 0
+    # Archived, not removed: its enquiries stay (test_property_archival.py covers the rest).
+    assert database.scalar(select(func.count(PropertyEnquiry.id))) == 3
+    assert detail(buyer.get(f"/property-listings/{listing['id']}")) == "Property listing not found"

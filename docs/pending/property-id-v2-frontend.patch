@@ -1,0 +1,78 @@
+--- a/professional/frontend/src/i18n/locales/ar.js
++++ b/professional/frontend/src/i18n/locales/ar.js
+@@ -3668,6 +3668,10 @@
+   'property.age': 'العمر (سنوات)',
+   'property.about': 'حول هذا العقار',
+   'property.seller': 'البائع',
++  // NEEDS NATIVE-SPEAKER REVIEW: Property ID strings (added 2026-11-30, not reviewed).
++  'property.id': 'رقم العقار',
++  'property.copyId': 'نسخ رقم العقار',
++  'property.idCopied': 'تم نسخ رقم العقار',
+   'property.contactHidden': 'تتم مشاركة بيانات الاتصال بمجرد قبول طلب بينك وبين البائع.',
+   'property.photo': 'صورة',
+   'property.noPhotos': 'لم تتم إضافة صور',
+--- a/professional/frontend/src/i18n/locales/hi.js
++++ b/professional/frontend/src/i18n/locales/hi.js
+@@ -3310,6 +3310,10 @@
+   'property.age': 'उम्र (वर्ष)',
+   'property.about': 'इस प्रॉपर्टी के बारे में',
+   'property.seller': 'विक्रेता',
++  // NEEDS NATIVE-SPEAKER REVIEW: Property ID strings (added 2026-11-30, not reviewed).
++  'property.id': 'प्रॉपर्टी आईडी',
++  'property.copyId': 'प्रॉपर्टी आईडी कॉपी करें',
++  'property.idCopied': 'प्रॉपर्टी आईडी कॉपी हो गई',
+   'property.contactHidden': 'आपके और विक्रेता के बीच अनुरोध स्वीकार होने के बाद संपर्क विवरण साझा किए जाते हैं।',
+   'property.photo': 'फोटो',
+   'property.noPhotos': 'कोई फोटो नहीं जोड़ी गई',
+--- a/professional/frontend/src/i18n/locales/kn.js
++++ b/professional/frontend/src/i18n/locales/kn.js
+@@ -3310,6 +3310,10 @@
+   'property.age': 'ವಯಸ್ಸು (ವರ್ಷಗಳು)',
+   'property.about': 'ಈ ಆಸ್ತಿಯ ಬಗ್ಗೆ',
+   'property.seller': 'ಮಾರಾಟಗಾರ',
++  // NEEDS NATIVE-SPEAKER REVIEW: Property ID strings (added 2026-11-30, not reviewed).
++  'property.id': 'ಆಸ್ತಿ ಐಡಿ',
++  'property.copyId': 'ಆಸ್ತಿ ಐಡಿ ನಕಲಿಸಿ',
++  'property.idCopied': 'ಆಸ್ತಿ ಐಡಿ ನಕಲಿಸಲಾಗಿದೆ',
+   'property.contactHidden': 'ನಿಮ್ಮ ಮತ್ತು ಮಾರಾಟಗಾರರ ನಡುವಿನ ವಿನಂತಿ ಸ್ವೀಕರಿಸಿದ ನಂತರ ಸಂಪರ್ಕ ವಿವರಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಲಾಗುತ್ತದೆ.',
+   'property.photo': 'ಫೋಟೋ',
+   'property.noPhotos': 'ಯಾವುದೇ ಫೋಟೋ ಸೇರಿಸಿಲ್ಲ',
+--- a/professional/frontend/src/i18n/locales/ml.js
++++ b/professional/frontend/src/i18n/locales/ml.js
+@@ -3310,6 +3310,10 @@
+   'property.age': 'പഴക്കം (വർഷം)',
+   'property.about': 'ഈ പ്രോപ്പർട്ടിയെക്കുറിച്ച്',
+   'property.seller': 'വിൽപ്പനക്കാരൻ',
++  // NEEDS NATIVE-SPEAKER REVIEW: Property ID strings (added 2026-11-30, not reviewed).
++  'property.id': 'പ്രോപ്പർട്ടി ഐഡി',
++  'property.copyId': 'പ്രോപ്പർട്ടി ഐഡി പകർത്തുക',
++  'property.idCopied': 'പ്രോപ്പർട്ടി ഐഡി പകർത്തി',
+   'property.contactHidden': 'നിങ്ങളും വിൽപ്പനക്കാരനും തമ്മിലുള്ള അഭ്യർത്ഥന അംഗീകരിച്ചശേഷം ബന്ധപ്പെടാനുള്ള വിവരങ്ങൾ പങ്കിടും.',
+   'property.photo': 'ഫോട്ടോ',
+   'property.noPhotos': 'ഫോട്ടോകളൊന്നും ചേർത്തിട്ടില്ല',
+--- a/professional/frontend/src/i18n/locales/ta.js
++++ b/professional/frontend/src/i18n/locales/ta.js
+@@ -3310,6 +3310,10 @@
+   'property.age': 'வயது (ஆண்டுகள்)',
+   'property.about': 'இந்தச் சொத்தைப் பற்றி',
+   'property.seller': 'விற்பனையாளர்',
++  // NEEDS NATIVE-SPEAKER REVIEW: Property ID strings (added 2026-11-30, not reviewed).
++  'property.id': 'சொத்து அடையாள எண்',
++  'property.copyId': 'சொத்து அடையாள எண்ணை நகலெடு',
++  'property.idCopied': 'சொத்து அடையாள எண் நகலெடுக்கப்பட்டது',
+   'property.contactHidden': 'உங்களுக்கும் விற்பனையாளருக்கும் இடையிலான கோரிக்கை ஏற்கப்பட்டதும் தொடர்பு விவரங்கள் பகிரப்படும்.',
+   'property.photo': 'புகைப்படம்',
+   'property.noPhotos': 'புகைப்படங்கள் சேர்க்கப்படவில்லை',
+--- a/professional/frontend/src/i18n/locales/te.js
++++ b/professional/frontend/src/i18n/locales/te.js
+@@ -3310,6 +3310,10 @@
+   'property.age': 'వయస్సు (సంవత్సరాలు)',
+   'property.about': 'ఈ ప్రాపర్టీ గురించి',
+   'property.seller': 'విక్రేత',
++  // NEEDS NATIVE-SPEAKER REVIEW: Property ID strings (added 2026-11-30, not reviewed).
++  'property.id': 'ప్రాపర్టీ ఐడీ',
++  'property.copyId': 'ప్రాపర్టీ ఐడీని కాపీ చేయండి',
++  'property.idCopied': 'ప్రాపర్టీ ఐడీ కాపీ అయింది',
+   'property.contactHidden': 'మీకు మరియు విక్రేతకు మధ్య రిక్వెస్ట్ అంగీకరించిన తర్వాత కాంటాక్ట్ వివరాలు పంచుకోబడతాయి.',
+   'property.photo': 'ఫోటో',
+   'property.noPhotos': 'ఫోటోలు జోడించలేదు',

@@ -3310,6 +3310,10 @@ const base = {
   'property.age': 'వయస్సు (సంవత్సరాలు)',
   'property.about': 'ఈ ప్రాపర్టీ గురించి',
   'property.seller': 'విక్రేత',
+  // NEEDS NATIVE-SPEAKER REVIEW: Property ID strings (added 2026-11-30, not reviewed).
+  'property.id': 'ప్రాపర్టీ ఐడీ',
+  'property.copyId': 'ప్రాపర్టీ ఐడీని కాపీ చేయండి',
+  'property.idCopied': 'ప్రాపర్టీ ఐడీ కాపీ అయింది',
   'property.contactHidden': 'మీకు మరియు విక్రేతకు మధ్య రిక్వెస్ట్ అంగీకరించిన తర్వాత కాంటాక్ట్ వివరాలు పంచుకోబడతాయి.',
   'property.photo': 'ఫోటో',
   'property.noPhotos': 'ఫోటోలు జోడించలేదు',

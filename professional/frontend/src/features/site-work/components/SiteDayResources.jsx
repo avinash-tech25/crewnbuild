@@ -27,6 +27,18 @@ export function Tag({ tone = 'slate', children }) {
   return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-extrabold ${tones[tone] || tones.slate}`}>{children}</span>
 }
 
+// A titled group inside a day section (the Site Engineer's own calendar).
+export function GroupHeading({ icon: Icon = null, title, aside = null }) {
+  return <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+    <h4 className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-600">{Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5" />}{title}</h4>
+    {aside}
+  </div>
+}
+
+const TradeBadge = ({ children }) => <span className="shrink-0 rounded-md bg-brand-100 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-brand-800">{children}</span>
+// Present on a crew's saved record: present plus half-day, as the day's crew total counts it.
+const presentOn = (record) => (record ? Number(record.present_count || 0) + Number(record.half_day_count || 0) : 0)
+
 const periodText = (request, t) => (request.end_date
   ? `${formatDate(request.start_date, request.start_date)} – ${formatDate(request.end_date, request.end_date)}`
   : t('se.res.openEnded', { start: formatDate(request.start_date, request.start_date) }))
@@ -51,7 +63,7 @@ function CardFooter({ editable, dirty, saving, onSave, label, notice }) {
 
 // One accepted labour request on one date: attendance, saved to
 // PUT /labor-requests/{id}/daily-records/{date}.
-function LabourCard({ request, date, records, editable, onSaved, onDirtyChange, resetSignal }) {
+function LabourCard({ request, date, records, editable, onSaved, onDirtyChange, resetSignal, engineerView = false }) {
   const { t, td } = useLanguage()
   const saved = recordForDate(records, date)
   const [form, setForm] = useState(() => attendanceFrom(saved))
@@ -79,9 +91,12 @@ function LabourCard({ request, date, records, editable, onSaved, onDirtyChange, 
   }
   const field = (key, label, step = '1') => <label className="grid gap-1 text-[11px] font-bold text-slate-600">{label}<input type="number" min="0" step={step} inputMode={step === '1' ? 'numeric' : 'decimal'} value={form[key]} onChange={set(key)} onFocus={(event) => event.target.select()} disabled={!editable} className={NUMBER_CLASS} /></label>
   return <CardShell
-    title={`${td(request.supplier_name || '')} · ${td(request.trade)}`}
+    // The engineer's calendar leads with the trade; everyone else reads the card as before.
+    title={engineerView
+      ? <span className="flex min-w-0 flex-wrap items-center gap-2"><TradeBadge>{td(request.trade)}</TradeBadge><span className="min-w-0 truncate">{td(request.supplier_name || '')}</span></span>
+      : `${td(request.supplier_name || '')} · ${td(request.trade)}`}
     subtitle={`${t('labor.field.allocatedWorkers')}: ${allocated} · ${periodText(request, t)}`}
-    aside={<>{request.status === 'COMPLETED' && <Tag>{t('labor.status.COMPLETED')}</Tag>}{saved ? <Tag tone="ok">{t('se.res.recorded')}</Tag> : <Tag>{t('labor.attendance.notRecorded')}</Tag>}{dirty && <Tag tone="entered">{t('se.res.unsavedCard')}</Tag>}</>}
+    aside={<>{request.status === 'COMPLETED' && <Tag>{t('labor.status.COMPLETED')}</Tag>}{engineerView && saved && <Tag tone="ok">{t('se.res.presentOf', { present: presentOn(saved), allocated })}</Tag>}{saved ? <Tag tone="ok">{t('se.res.recorded')}</Tag> : <Tag>{t('labor.attendance.notRecorded')}</Tag>}{dirty && <Tag tone="entered">{t('se.res.unsavedCard')}</Tag>}</>}
   >
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
       {field('present_count', t('labor.field.present'))}
@@ -91,7 +106,7 @@ function LabourCard({ request, date, records, editable, onSaved, onDirtyChange, 
       {field('overtime_hours', t('labor.field.otHours'), '0.5')}
     </div>
     <div className="mt-2 grid gap-2 sm:grid-cols-2">
-      <label className="grid gap-1 text-[11px] font-bold text-slate-600">{t('labor.field.activity')}<input value={form.activity} maxLength={255} onChange={set('activity')} disabled={!editable} placeholder={editable ? t('labor.field.activityPh') : ''} className={TEXT_CLASS} /></label>
+      <label className="grid gap-1 text-[11px] font-bold text-slate-600">{engineerView ? t('se.res.workPerformed') : t('labor.field.activity')}<input value={form.activity} maxLength={255} onChange={set('activity')} disabled={!editable} placeholder={editable ? t('labor.field.activityPh') : ''} className={TEXT_CLASS} /></label>
       <label className="grid gap-1 text-[11px] font-bold text-slate-600">{t('labor.field.notes')}<input value={form.notes} onChange={set('notes')} disabled={!editable} className={TEXT_CLASS} /></label>
     </div>
     {/* No agreed rate exists on labour requests, so no amount is shown here
@@ -107,12 +122,19 @@ const normalize = (form) => ({
   activity: String(form.activity || '').trim(), notes: String(form.notes || '').trim(),
 })
 
-export function LabourCards({ requests, date, recordsById, canRecord, onSaved, onDirtyChange, resetSignal }) {
-  const { t } = useLanguage()
+export function LabourCards({ requests, date, recordsById, canRecord, onSaved, onDirtyChange, resetSignal, engineerView = false }) {
+  const { t, td } = useLanguage()
   if (!requests.length) return <p className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-xs font-bold text-slate-400">{t('se.res.noLabour')}</p>
   return <div className="grid gap-3">
+    {/* The engineer's calendar: each crew's trade and saved attendance at a glance. */}
+    {engineerView && <ul aria-label={t('se.form.sectionLabour')} className="flex flex-wrap gap-1.5">
+      {requests.map((request) => <li key={request.id} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-extrabold text-slate-700">
+        <span className="uppercase tracking-wide text-brand-800">{td(request.trade)}</span>
+        <span className="tabular-nums">{presentOn(recordForDate(recordsById[request.id] || [], date))}/{Number(request.workers_allocated || 0)}</span>
+      </li>)}
+    </ul>}
     <div className="grid gap-3 xl:grid-cols-2">
-      {requests.map((request) => <LabourCard key={request.id} request={request} date={date} records={recordsById[request.id] || []} editable={canRecord(request)} onSaved={onSaved} onDirtyChange={onDirtyChange} resetSignal={resetSignal} />)}
+      {requests.map((request) => <LabourCard key={request.id} request={request} date={date} records={recordsById[request.id] || []} editable={canRecord(request)} onSaved={onSaved} onDirtyChange={onDirtyChange} resetSignal={resetSignal} engineerView={engineerView} />)}
     </div>
     <DisclaimerNote kind="labour" />
   </div>
@@ -178,9 +200,19 @@ export function RentalCards({ rentals, date, logsById, canRecord, country, onSav
 }
 
 // Bought equipment: reference only, never a daily charge.
-export function PurchasedEquipment({ purchases, country }) {
+export function PurchasedEquipment({ purchases, country, engineerView = false }) {
   const { t, td } = useLanguage()
   if (!purchases.length) return null
+  // The engineer's calendar lists them openly under its own "Purchased" heading.
+  if (engineerView) return <div>
+    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-xs">
+      {purchases.map((purchase) => <li key={purchase.id} className="flex items-start justify-between gap-2 px-3 py-2">
+        <span className="min-w-0"><b className="text-slate-800">{td(purchase.item_name || '')} × {purchase.quantity}</b><span className="block text-[11px] font-semibold text-slate-500">{[td(purchase.supplier_name || ''), purchase.decided_at ? t('se.res.boughtOn', { date: formatDate(purchase.decided_at, '') }) : ''].filter(Boolean).join(' · ')}</span></span>
+        <span className="shrink-0 tabular-nums font-extrabold text-slate-700">{formatMoney(Number(purchase.unit_price || 0) * Number(purchase.quantity || 0), country)}</span>
+      </li>)}
+    </ul>
+    <p className="mt-1 text-[11px] font-semibold text-slate-500">{t('se.res.purchasesHint')}</p>
+  </div>
   return <details className="group rounded-lg border border-slate-200">
     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-extrabold text-slate-700"><span className="inline-flex items-center gap-1.5"><Truck className="h-3.5 w-3.5" />{t('se.res.purchases')} ({purchases.length})</span><Tag>{t('se.res.notInTotal')}</Tag></summary>
     <ul className="divide-y divide-slate-100 border-t border-slate-200 text-xs">
@@ -188,6 +220,21 @@ export function PurchasedEquipment({ purchases, country }) {
     </ul>
     <p className="px-3 pb-2 text-[11px] font-semibold text-slate-500">{t('se.res.purchasesHint')}</p>
   </details>
+}
+
+// The engineer's calendar: what arrived on this date, listed openly beside what was
+// consumed. Reference only (the same fulfilled order lines as ReceivedMaterials).
+export function ReceivedToday({ orders = [], country, unitLabel, formatTime }) {
+  const { t, td } = useLanguage()
+  return <section className="mt-4" aria-label={t('se.res.receivedToday')}>
+    <GroupHeading icon={PackageCheck} title={`${t('se.res.receivedToday')} (${orders.length})`} aside={<Tag>{t('se.res.notInTotal')}</Tag>} />
+    {orders.length ? <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-xs">
+      {orders.map((order) => <li key={order.id} className="flex items-start justify-between gap-3 px-3 py-2">
+        <span className="min-w-0"><b className="text-slate-800">{td(order.material_name)}</b><span className="block text-[11px] font-semibold text-slate-500">{[order.supplier_name ? td(order.supplier_name) : t('se.res.marketplaceOrder'), order.request_code].filter(Boolean).join(' · ')}</span></span>
+        <span className="shrink-0 text-right"><b className="tabular-nums text-slate-900">{formatQty(order.quantity)} {unitLabel(order.unit)}</b><span className="block text-[11px] font-semibold tabular-nums text-slate-500">{[order.amount != null ? formatMoney(order.amount, country) : '', formatTime(order.fulfilled_at)].filter(Boolean).join(' · ')}</span></span>
+      </li>)}
+    </ul> : <p className="rounded-lg border border-dashed border-slate-200 px-3 py-3 text-center text-xs font-bold text-slate-400">{t('se.res.noReceived')}</p>}
+  </section>
 }
 
 // Fulfilled order lines delivered on this date: reference only.

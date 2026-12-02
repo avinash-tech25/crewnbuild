@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Check, ChevronLeft, ChevronRight, Calculator } from "lucide-react";
 import { RoleCharacter, containerClass, townUrl } from "./shared.jsx";
-import { roleDestination, roleMeta } from "./content.js";
+import { roleMeta } from "./content.js";
 import { AppLink } from "../../../../shared/navigation/AppLink.jsx";
 
 const scrimStops = "rgba(6,45,31,.9) 0%, rgba(6,45,31,.82) 38%, rgba(6,45,31,.55) 60%, rgba(6,45,31,.2) 80%, rgba(6,45,31,.12) 100%";
@@ -66,7 +66,7 @@ export function HeroContent({ text, activeIndex, onSelect }) {
           slide arrow (16px to 64px from the screen edge) would reach the text, the column
           starts past it. No negative offset: the section clips overflow, so anything pushed past the
           container's edge would be cut off. */}
-      <div className="relative z-[5] w-[min(58%,760px)] max-mid:w-[min(60%,760px)] max-wide:w-full max-wide:pe-1 wide:max-[1535px]:ps-14">
+      <div className="relative z-[5] w-[min(58%,760px)] max-mid:w-[min(60%,760px)] max-wide:w-full max-wide:pe-1 wide:max-[1535px]:ps-10">
         {/* One grid cell holds every step's text: invisible copies size the cell
             to the tallest step at this width, so the tabs, the button, the
             character and the section below stay put whichever step is shown. */}
@@ -141,13 +141,13 @@ export function HeroContent({ text, activeIndex, onSelect }) {
           ))}
         </div>
 
-        {/* The slide's own button: the estimate for a house owner, sign-up for the other roles. */}
+        {/* The free estimate, the same button on every slide. */}
         <AppLink
-          href={role.cta ? roleDestination(roleMeta[activeIndex].key) : "/estimate"}
+          href="/estimate"
           className="inline-flex items-center gap-[7px] mt-4 px-4 py-2.5 rounded-full text-[11px] font-extrabold text-oc-deep bg-oc-amber border border-oc-amber backdrop-blur-[10px] transition-[transform,box-shadow] duration-200 ease-soft hover:-translate-y-[2px] hover:shadow-[0_10px_22px_rgba(244,183,64,.28)]"
         >
-          {role.cta ? <RoleIcon size={14} /> : <Calculator size={14} />}
-          {role.cta || text.freeEstimate?.button || "Get Free Estimate"}
+          <Calculator size={14} />
+          {text.freeEstimate?.button || "Get Free Estimate"}
         </AppLink>
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-4 text-[11px] font-extrabold text-[#e4f2e8]">
@@ -194,8 +194,8 @@ export function HeroContent({ text, activeIndex, onSelect }) {
             initial={{ opacity: 0, y: 20, scale: 0.86, rotate: -5 }}
             animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
             transition={{ duration: 0.55, ease: [0.23, 1, 0.32, 1] }}
-            className="absolute z-[4] end-[18%] bottom-[19%] scale-[1.2] max-wide:hidden
-                       max-mid:end-[10%] max-mid:bottom-[18%] max-mid:scale-[1.05]
+            className="absolute z-[4] end-[18%] bottom-[12%] scale-[1.2] max-wide:hidden
+                       max-mid:end-[10%] max-mid:bottom-[12%] max-mid:scale-[1.05]
                        max-wide:end-[19%] max-wide:bottom-[19%] max-wide:scale-[.78]"
           >
             <div className="absolute inset-x-5 -bottom-2 h-[25px] rounded-full bg-black/30 blur-[9px]" />

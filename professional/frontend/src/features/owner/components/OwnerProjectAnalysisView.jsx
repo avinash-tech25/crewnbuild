@@ -8,15 +8,17 @@
 // a figure the records do not hold is shown as "Not set" / "Not available".
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle, BarChart3, CalendarCheck, CalendarDays, CheckCircle2, Clock3, Loader2, Package,
-  PiggyBank, Receipt, RotateCcw, TrendingUp, Wallet,
+  AlertTriangle, BarChart3, CalendarCheck, CalendarDays, ChartLine, ChartNoAxesColumn, CheckCircle2, ClipboardList, Clock3,
+  Coins, Database, Flag, Hourglass, Layers, Loader2, Package, PiggyBank, Receipt, RotateCcw, Target, TrendingUp,
+  Wallet,
 } from 'lucide-react'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { fetchCostToolSummary, fetchOwnerProjectAnalysis } from '../../projects/costToolApi.js'
 import { formatPercent, scheduleText } from '../../../shared/utils/projectProgress.js'
 import { formatProjectDate, money } from '../ownerHelpers.js'
 import {
-  MISSING_ANALYSIS, analysisError, analysisFigures, budgetRows, materialRows, recentExpenses, spendingTrend, workItemProgress,
+  MISSING_ANALYSIS, SPEND_CATEGORIES, analysisError, analysisFigures, budgetRows, materialRows, recentExpenses, spendingTrend,
+  workItemProgress,
 } from '../ownerProjectAnalysis.js'
 import { SkeletonList } from '../../../shared/ui/Skeleton.jsx'
 
@@ -24,7 +26,13 @@ import { SkeletonList } from '../../../shared/ui/Skeleton.jsx'
 // with the dataviz checks: the light steps on the light surface, the dark
 // steps (same hues, re-stepped) on the dark surface.
 const PALETTE_VARS = '[--pa-1:#126b45] [--pa-2:#1683E8] [--pa-3:#F58A00] [--pa-4:#9146D8] '
-  + 'dark:[--pa-1:#2fa26e] dark:[--pa-2:#3b8fe6] dark:[--pa-3:#d97706] dark:[--pa-4:#a160e0]'
+  + 'dark:[--pa-1:#2fa26e] dark:[--pa-2:#3b8fe6] dark:[--pa-3:#d97706] dark:[--pa-4:#a160e0] '
+  + '[--pa-trend:#1683E8] dark:[--pa-trend:#3b8fe6] [--pa-done:#126b45] dark:[--pa-done:#2fa26e] [--pa-doing:#1683E8] dark:[--pa-doing:#3b8fe6]'
+// The House Owner's Project Analysis (the reference design): materials purple, labour
+// blue, equipment orange, other green; the spending line purple. Same series, same order.
+const OWNER_PALETTE_VARS = '[--pa-1:#8b46d8] [--pa-2:#1683E8] [--pa-3:#F58A00] [--pa-4:#1f9d55] '
+  + 'dark:[--pa-1:#a160e0] dark:[--pa-2:#3b8fe6] dark:[--pa-3:#d97706] dark:[--pa-4:#2fa26e] '
+  + '[--pa-trend:#8b46d8] dark:[--pa-trend:#a160e0] [--pa-done:#1f9d55] dark:[--pa-done:#2fa26e] [--pa-doing:#1683E8] dark:[--pa-doing:#3b8fe6]'
 const CATEGORY_COLOR = {
   material_cost: 'var(--pa-1)',
   labour_cost: 'var(--pa-2)',
@@ -53,12 +61,12 @@ function useElementWidth() {
   return [ref, width]
 }
 
-function Panel({ icon: Icon, title, subtitle, children, className = '' }) {
+function Panel({ icon: Icon, title, subtitle, children, className = '', iconClassName = 'bg-oc-mint text-oc-deep' }) {
   return (
     <section className={`min-w-0 rounded-2xl border border-oc-line bg-white p-4 shadow-sm sm:p-5 ${className}`}>
       <header className="flex items-start gap-3">
         {Icon && (
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-oc-mint text-oc-deep">
+          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${iconClassName}`}>
             <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
         )}
@@ -74,6 +82,46 @@ function Panel({ icon: Icon, title, subtitle, children, className = '' }) {
 
 function EmptyNote({ children }) {
   return <p className="rounded-xl border border-dashed border-oc-line bg-oc-paper px-4 py-6 text-center text-xs font-semibold text-oc-muted">{children}</p>
+}
+
+// The House Owner's financial cards: a soft colour per card, the value never cut off.
+const KPI_TONES = {
+  purple: { card: 'border-violet-100 bg-[#F5F1FD]', icon: 'bg-white/80 text-[#8b46d8]', note: 'text-oc-muted' },
+  blue: { card: 'border-sky-100 bg-[#EEF5FE]', icon: 'bg-white/80 text-[#1683E8]', note: 'text-[#1667b8]' },
+  green: { card: 'border-emerald-100 bg-[#EDF8F1]', icon: 'bg-white/80 text-[#1f9d55]', note: 'text-oc-muted' },
+  orange: { card: 'border-amber-100 bg-[#FEF6EA]', icon: 'bg-white/80 text-[#F58A00]', note: 'text-oc-muted' },
+  teal: { card: 'border-teal-100 bg-[#ECF8F7]', icon: 'bg-white/80 text-teal-700', note: 'text-oc-muted' },
+}
+function KpiCard({ icon: Icon, label, value, note, tone, alert = null }) {
+  const colors = KPI_TONES[tone]
+  const noteClass = alert === 'bad' ? 'text-red-600' : alert === 'warn' ? 'text-amber-700' : colors.note
+  return (
+    <div className={`flex min-w-0 items-center gap-3 rounded-2xl border px-4 py-3.5 shadow-sm ${colors.card}`}>
+      <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full shadow-sm ${colors.icon}`}>
+        <Icon className="h-6 w-6" aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-xs font-bold leading-4 text-oc-ink">{label}</p>
+        <p className={`mt-0.5 break-words font-display text-xl font-extrabold leading-7 ${alert === 'bad' ? 'text-red-600' : 'text-oc-ink'}`}>{value}</p>
+        {note && (
+          <p className={`flex items-center gap-1 text-[11px] font-semibold leading-4 ${noteClass}`}>
+            {alert ? <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" /> : null}{note}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function IllustratedEmpty({ icon: Icon, children }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 rounded-xl bg-gradient-to-b from-white to-[#F1F8F3] px-6 py-10 text-center">
+      <span className="grid h-16 w-16 place-items-center rounded-full bg-[#E4F3EA] text-[#1f9d55]">
+        <Icon className="h-8 w-8" aria-hidden="true" />
+      </span>
+      <p className="max-w-sm text-xs font-semibold leading-5 text-oc-muted">{children}</p>
+    </div>
+  )
 }
 
 function SummaryCard({ icon: Icon, label, value, note, tone = 'neutral' }) {
@@ -98,9 +146,11 @@ function SummaryCard({ icon: Icon, label, value, note, tone = 'neutral' }) {
 }
 
 // Chart A: where the recorded money went, by category.
-function SpendingDonut({ categories, spent, country, t }) {
+function SpendingDonut({ categories, spent, country, t, legend = null }) {
   const [active, setActive] = useState(null)
-  const size = 168
+  // `legend`: the House Owner's view lists all four categories (a share only where there is spend).
+  const owner = legend !== null
+  const size = owner ? 176 : 168
   const stroke = 22
   const radius = (size - stroke) / 2
   const circumference = 2 * Math.PI * radius
@@ -139,13 +189,38 @@ function SpendingDonut({ categories, spent, country, t }) {
           ))}
         </svg>
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wide text-oc-faint rtl:tracking-normal">{shown ? t(shown.labelKey) : t('owner.pa.totalSpent')}</p>
-            <p className="mt-0.5 font-display text-sm font-extrabold text-oc-ink">{money(shown ? shown.value : spent, country)}</p>
-            {shown && <p className="text-[10px] font-semibold text-oc-muted">{formatPercent(Math.round((shown.value / spent) * 1000) / 10)}</p>}
-          </div>
+          {owner ? (
+            <div>
+              <p className="font-display text-lg font-extrabold text-oc-ink">{money(shown ? shown.value : spent, country)}</p>
+              <p className="text-[11px] font-semibold text-oc-muted">{shown ? t(shown.labelKey) : t('owner.pa.totalSpent')}</p>
+              {shown && <p className="text-[10px] font-semibold text-oc-muted">{formatPercent(Math.round((shown.value / spent) * 1000) / 10)}</p>}
+            </div>
+          ) : (
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-oc-faint rtl:tracking-normal">{shown ? t(shown.labelKey) : t('owner.pa.totalSpent')}</p>
+              <p className="mt-0.5 font-display text-sm font-extrabold text-oc-ink">{money(shown ? shown.value : spent, country)}</p>
+              {shown && <p className="text-[10px] font-semibold text-oc-muted">{formatPercent(Math.round((shown.value / spent) * 1000) / 10)}</p>}
+            </div>
+          )}
         </div>
       </div>
+      {owner ? (
+        <ul className="w-full min-w-0 space-y-1.5" aria-label={t('owner.pa.spendByCategory')}>
+          {legend.map((category) => (
+            <li
+              key={category.key}
+              onMouseEnter={() => category.value > 0 && setActive(category.key)}
+              onMouseLeave={() => setActive(null)}
+              className={`grid grid-cols-[auto_minmax(0,1fr)_auto_3.5rem] items-center gap-2.5 rounded-lg px-2 py-1.5 transition ${active === category.key ? 'bg-oc-paper' : ''}`}
+            >
+              <span aria-hidden="true" className="h-3 w-3 rounded-[3px]" style={{ backgroundColor: CATEGORY_COLOR[category.key] }} />
+              <span className="truncate text-xs font-semibold text-oc-ink">{t(category.labelKey)}</span>
+              <span className="text-xs font-extrabold tabular-nums text-oc-ink">{money(category.value, country)}</span>
+              <span className="text-end text-[11px] font-semibold tabular-nums text-oc-muted">{spent > 0 ? `(${formatPercent(Math.round((category.value / spent) * 1000) / 10)})` : ''}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
       <ul className="w-full min-w-0 space-y-2">
         {segments.map((segment) => (
           <li
@@ -161,19 +236,20 @@ function SpendingDonut({ categories, spent, country, t }) {
           </li>
         ))}
       </ul>
+      )}
     </div>
   )
 }
 
 const ITEM_STATUS = {
-  completed: { labelKey: 'owner.pa.statusCompleted', bar: 'var(--pa-1)', text: 'text-emerald-700', Icon: CheckCircle2 },
-  ongoing: { labelKey: 'owner.pa.statusOngoing', bar: 'var(--pa-2)', text: 'text-oc-ink', Icon: Clock3 },
+  completed: { labelKey: 'owner.pa.statusCompleted', bar: 'var(--pa-done)', text: 'text-emerald-700', Icon: CheckCircle2 },
+  ongoing: { labelKey: 'owner.pa.statusOngoing', bar: 'var(--pa-doing)', text: 'text-oc-ink', Icon: Clock3 },
   notStarted: { labelKey: 'owner.pa.statusNotStarted', bar: 'transparent', text: 'text-oc-muted', Icon: Clock3 },
 }
 const MAX_ITEMS = 8
 
 // Chart B: progress per BOQ work item, as horizontal bars from one baseline.
-function WorkItemBars({ items, t }) {
+function WorkItemBars({ items, t, owner = false }) {
   const shown = items.slice(0, MAX_ITEMS)
   return (
     <div>
@@ -197,7 +273,10 @@ function WorkItemBars({ items, t }) {
                 <span className={`inline-flex items-center gap-1 ${status.text}`}>
                   <status.Icon className="h-3 w-3" aria-hidden="true" />{t(status.labelKey)}
                 </span>
-                <span className="text-oc-muted">{quantityText}</span>
+                {owner
+                  // Completed and planned told apart (the bar's fill and its whole track).
+                  ? <span className="text-oc-muted">{t('owner.pa.completedOfPlanned', { completed: item.completed.toLocaleString(), planned: item.planned.toLocaleString(), unit: item.unit || '' })}</span>
+                  : <span className="text-oc-muted">{quantityText}</span>}
               </div>
             </li>
           )
@@ -209,7 +288,7 @@ function WorkItemBars({ items, t }) {
 }
 
 // Chart C: cumulative recorded spending over work dates, with a hover readout.
-function SpendingTrend({ points, country, t }) {
+function SpendingTrend({ points, country, t, owner = false }) {
   const [containerRef, width] = useElementWidth()
   const [hoverIndex, setHoverIndex] = useState(null)
   const height = 220
@@ -260,12 +339,15 @@ function SpendingTrend({ points, country, t }) {
               {formatProjectDate(points[index].date, t)}
             </text>
           ))}
-          {area && <path d={area} fill="var(--pa-2)" opacity="0.1" />}
-          <path d={path} fill="none" stroke="var(--pa-2)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          {area && <path d={area} fill="var(--pa-trend)" opacity="0.1" />}
+          <path d={path} fill="none" stroke="var(--pa-trend)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          {owner && points.map((point, index) => (
+            <circle key={point.date} cx={x(index)} cy={y(point.cumulative)} r="3.5" fill="white" stroke="var(--pa-trend)" strokeWidth="2" className="dark:fill-slate-900" />
+          ))}
           {hovered && (
             <line x1={x(hoverIndex)} x2={x(hoverIndex)} y1={pad.top} y2={pad.top + plotHeight} className="stroke-slate-300 dark:stroke-slate-600" strokeWidth="1" />
           )}
-          <circle cx={x(hovered ? hoverIndex : last)} cy={y((hovered || points[last]).cumulative)} r="4.5" fill="var(--pa-2)" className="stroke-white dark:stroke-slate-900" strokeWidth="2" />
+          <circle cx={x(hovered ? hoverIndex : last)} cy={y((hovered || points[last]).cumulative)} r="4.5" fill="var(--pa-trend)" className="stroke-white dark:stroke-slate-900" strokeWidth="2" />
           {!hovered && (
             <text x={x(last)} y={y(points[last].cumulative) - 10} textAnchor={points.length > 1 ? 'end' : 'middle'} className="fill-oc-ink text-[11px] font-extrabold">
               {money(points[last].cumulative, country)}
@@ -361,10 +443,36 @@ export default function OwnerProjectAnalysisView({ project, viewer = 'owner' }) 
   // project. On a builder-managed project the owner sees the basic figures.
   const detailed = viewer === 'builder' || project.construction_type === 'SELF_CONSTRUCTION'
   const actualTotal = figures.spent
+  // The House Owner's view follows the Project Analysis reference design; the builder's
+  // (the same component, the same figures) is drawn exactly as before.
+  const owner = viewer === 'owner'
+  // Every category in the legend, at the amount the summary recorded (zero when none).
+  const legend = SPEND_CATEGORIES.map((category) => ({ ...category, value: figures.categories.find((item) => item.key === category.key)?.value || 0 }))
+  const budgetValue = figures.budget === null ? notSet : money(figures.budget, country)
+  const budgetNote = project.contract_amount != null ? t('owner.pa.contractValue') : t(viewer === 'builder' ? 'owner.pa.ownerBudget' : 'owner.pa.yourBudget')
+  const spentNote = figures.utilization === null ? null : t('owner.pa.ofBudget', { percent: formatPercent(figures.utilization) })
+  const remainingValue = figures.remaining === null ? notAvailable : figures.overrun ? `-${money(figures.overrun, country)}` : money(figures.remaining, country)
+  const remainingNote = figures.remaining === null ? null : figures.overrun ? t('owner.pa.overBudget') : t('owner.pa.leftToSpend')
+  const progressValue = completion == null ? notAvailable : formatPercent(completion)
+  const progressNote = completion == null ? t('owner.pa.completionUnavailable') : null
+  const materialsValue = materials.length ? t('owner.pa.materialsTracked', { count: materials.length }) : t('owner.pa.noneRecorded')
+  const materialsNote = !materials.length ? null : lowStock ? t('owner.pa.lowStock', { count: lowStock }) : t('owner.pa.allInStock')
+  const workItemsValue = workItems.length
+    ? t('owner.pa.workItemsValue', { done: itemCounts.completed, ongoing: itemCounts.ongoing, pending: itemCounts.notStarted })
+    : t('owner.pa.noneRecorded')
 
   return (
-    <div className={`space-y-4 ${PALETTE_VARS}`}>
+    <div className={`space-y-4 ${owner ? OWNER_PALETTE_VARS : PALETTE_VARS}`}>
       {/* Summary */}
+      {owner ? (
+        <div className={`grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 ${detailed ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
+          <KpiCard icon={Wallet} tone="purple" label={t('owner.pa.totalBudget')} value={budgetValue} note={budgetNote} />
+          <KpiCard icon={Database} tone="blue" label={t('owner.pa.amountSpent')} value={money(figures.spent, country)} note={spentNote} />
+          <KpiCard icon={Target} tone="green" label={t('owner.pa.remainingBudget')} value={remainingValue} note={remainingNote} alert={figures.overrun ? 'bad' : null} />
+          <KpiCard icon={ChartNoAxesColumn} tone="orange" label={t('owner.pa.overallProgress')} value={progressValue} note={progressNote} />
+          {detailed && <KpiCard icon={Package} tone="teal" label={t('owner.pa.materials')} value={materialsValue} note={materialsNote} alert={lowStock ? 'warn' : null} />}
+        </div>
+      ) : (
       <div className={`grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 ${detailed ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-4'}`}>
         <SummaryCard
           icon={Wallet}
@@ -401,6 +509,7 @@ export default function OwnerProjectAnalysisView({ project, viewer = 'owner' }) 
           />
         )}
       </div>
+      )}
 
       {/* Two columns on wide screens: spending by category with the
           cumulative spending graph under it on the left, so the shorter donut
@@ -408,22 +517,30 @@ export default function OwnerProjectAnalysisView({ project, viewer = 'owner' }) 
           stretched to the same height. One column on smaller screens. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
-          <Panel icon={Wallet} title={t('owner.pa.spendByCategory')} subtitle={t('owner.pa.spendByCategorySub')}>
-            {figures.categories.length
+          <Panel icon={owner ? Coins : Wallet} iconClassName={owner ? 'bg-[#F1EAFD] text-[#8b46d8]' : undefined} title={t('owner.pa.spendByCategory')} subtitle={t('owner.pa.spendByCategorySub')}>
+            {owner ? (
+              <>
+                {/* The ring stays grey and every amount reads 0 until spending is recorded. */}
+                <SpendingDonut categories={figures.categories} spent={figures.spent} country={country} t={t} legend={legend} />
+                {!figures.categories.length && <p className="mt-3 text-center text-[11px] font-semibold text-oc-muted">{t('owner.analysis.noSpend')}</p>}
+              </>
+            ) : figures.categories.length
               ? <SpendingDonut categories={figures.categories} spent={figures.spent} country={country} t={t} />
               : <EmptyNote>{t('owner.analysis.noSpend')}</EmptyNote>}
           </Panel>
           <Panel icon={TrendingUp} title={t('owner.pa.spendTrend')} subtitle={t('owner.pa.spendTrendSub')}>
             {trend.length ? (
               <>
-                <SpendingTrend points={trend} country={country} t={t} />
+                <SpendingTrend points={trend} country={country} t={t} owner={owner} />
                 {trendPartial && <p className="mt-2 text-[11px] font-semibold text-oc-muted">{t('owner.pa.trendPartial')}</p>}
               </>
-            ) : <EmptyNote>{t('owner.pa.noTrend')}</EmptyNote>}
+            ) : owner ? <IllustratedEmpty icon={ChartLine}>{t('owner.pa.noTrend')}</IllustratedEmpty> : <EmptyNote>{t('owner.pa.noTrend')}</EmptyNote>}
           </Panel>
         </div>
-        <Panel icon={BarChart3} title={t('owner.pa.phaseProgress')} subtitle={t('owner.pa.phaseProgressSub')}>
-          {workItems.length ? <WorkItemBars items={workItems} t={t} /> : <EmptyNote>{t('owner.pa.noPhaseProgress')}</EmptyNote>}
+        <Panel icon={owner ? Layers : BarChart3} title={t('owner.pa.phaseProgress')} subtitle={t('owner.pa.phaseProgressSub')}>
+          {workItems.length
+            ? <WorkItemBars items={workItems} t={t} owner={owner} />
+            : owner ? <IllustratedEmpty icon={ClipboardList}>{t('owner.pa.noPhaseProgress')}</IllustratedEmpty> : <EmptyNote>{t('owner.pa.noPhaseProgress')}</EmptyNote>}
         </Panel>
       </div>
 
@@ -539,6 +656,32 @@ export default function OwnerProjectAnalysisView({ project, viewer = 'owner' }) 
       )}
 
       {/* Remaining work and schedule */}
+      {owner ? (
+        <section className="min-w-0 rounded-2xl border border-emerald-100 bg-gradient-to-r from-[#EEF8F2] via-[#F5FAF7] to-[#EEF8F2] p-4 shadow-sm sm:p-5">
+          <header className="flex items-center gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#D9F0E3] text-[#1F7A3F]"><CalendarDays className="h-4 w-4" aria-hidden="true" /></span>
+            <h3 className="text-sm font-extrabold text-oc-ink">{t('owner.pa.workStatus')}</h3>
+          </header>
+          <dl className="mt-4 grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 xl:grid-cols-4">
+            {[
+              [CalendarDays, 'bg-[#E7F0FD] text-[#1683E8]', t('owner.pa.plannedStart'), formatProjectDate(project.start_date, t)],
+              [Flag, 'bg-[#F1EAFD] text-[#8b46d8]', t('owner.pa.plannedEnd'), formatProjectDate(project.end_date, t)],
+              [Hourglass, 'bg-[#FEF1DE] text-[#F58A00]', t('owner.pa.daysLeft'), daysLeft, schedule ? `${t('progress.schedule')}: ${schedule}` : null],
+              [Layers, 'bg-[#F1EAFD] text-[#8b46d8]', t('owner.pa.workItems'), workItemsValue],
+            ].map(([Icon, tileClass, label, value, note]) => (
+              <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-oc-line bg-white px-3.5 py-3 shadow-sm">
+                <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${tileClass}`}><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                <div className="min-w-0">
+                  <dt className="text-[11px] font-bold text-oc-muted">{label}</dt>
+                  <dd className="mt-0.5 break-words text-[15px] font-extrabold leading-5 text-oc-ink">{value}</dd>
+                  {note && <dd className="mt-0.5 text-[11px] font-semibold leading-4 text-oc-muted">{note}</dd>}
+                </div>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-[11px] font-semibold text-oc-muted">{t('owner.pa.delayedUnavailable')}</p>
+        </section>
+      ) : (
       <Panel icon={CalendarCheck} title={t('owner.pa.workStatus')}>
         <dl className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
           {[
@@ -560,6 +703,7 @@ export default function OwnerProjectAnalysisView({ project, viewer = 'owner' }) 
         </dl>
         <p className="mt-3 text-[11px] font-semibold text-oc-muted">{t('owner.pa.delayedUnavailable')}</p>
       </Panel>
+      )}
     </div>
   )
 }

@@ -16,6 +16,7 @@ import { imageUrl } from '../../../shared/api/apiClient.js'
 import { formatMoney } from '../../../shared/utils/countryConfig.js'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { areaLabel, bhkLabel, codeLabel, facingLabel } from './PropertyCard.jsx'
+import PropertyId from './PropertyId.jsx'
 
 // A listing that is not simply live says so, in its own colour.
 const SHOWN_STATUSES = ['draft', 'under_offer', 'sold', 'withdrawn']
@@ -83,6 +84,7 @@ export default function SellListingCard({ listing, onOpen, browse = false }) {
         </button>
       )}
     >
+      <PropertyId reference={listing.property_reference} />
       {/* The photo, at one fixed height so every card in the list is the same size. */}
       <div className="h-14 w-full overflow-hidden rounded-xl bg-oc-sunken">
         {cover ? (

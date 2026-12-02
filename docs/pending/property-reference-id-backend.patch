@@ -1,0 +1,237 @@
+diff --git a/professional/backend/app/modules/property/models.py b/professional/backend/app/modules/property/models.py
+index fd271d5..9cb036e 100644
+--- a/professional/backend/app/modules/property/models.py
++++ b/professional/backend/app/modules/property/models.py
+@@ -15,6 +15,11 @@ accepted, rejected) and is answered through the same /project-requests accept an
+ reject endpoints as before; it answers the request attributes those flows read
+ (sender, receiver, request_type, quotation_amount, project_id None).
+ 
++A listing also has a short Property ID: `reference_code`, nine characters of A-Z / 0-9,
++chosen here at creation (like the UUIDv7 key, in Python), unique across every listing
++and never changed afterwards. The API shows it as SE-<code> to the seller and BY-<code>
++to a buyer; only the code is stored.
++
+ Every key is a UUID. The Python attribute names stay the old ones (seller_id, price,
+ sender_id, receiver_id, property_listing_id ...), so the ported service and the API
+ keys are unchanged. Times are timestamptz read as naive UTC.
+@@ -26,6 +31,7 @@ enquiry keeps its buyer and seller (RESTRICT). There is no deleted_at: the old a
+ deleted a listing outright (its photos and enquiries with it), and so does this one.
+ """
+ 
++import secrets
+ import uuid
+ from datetime import datetime
+ from decimal import Decimal
+@@ -65,6 +71,19 @@ PROPERTY_REQUEST_TYPE = "PROPERTY_BUYER_TO_SELLER"
+ ENQUIRY_STATUSES = ("pending", "accepted", "rejected")
+ 
+ 
++# The short Property ID: the stored code, and the prefix each side reads it with.
++REFERENCE_CODE_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
++REFERENCE_CODE_LENGTH = 9
++SELL_REFERENCE_PREFIX = "SE-"
++BUY_REFERENCE_PREFIX = "BY-"
++
++
++def new_reference_code() -> str:
++    """Nine random characters of A-Z / 0-9 (36^9, about 10^14 codes); the unique
++    constraint catches the rare repeat and the service draws again."""
++    return "".join(secrets.choice(REFERENCE_CODE_ALPHABET) for _ in range(REFERENCE_CODE_LENGTH))
++
++
+ def _in(column: str, values: tuple[str, ...]) -> str:
+     return f"{column} IN ({', '.join(repr(value) for value in values)})"
+ 
+@@ -77,6 +96,9 @@ class PropertyListing(UuidPrimaryKeyMixin, Base):
+     )
+ 
+     seller_id: Mapped[uuid.UUID] = account_fk("seller_user_id")
++    reference_code: Mapped[str] = mapped_column(
++        String(REFERENCE_CODE_LENGTH), nullable=False, unique=True, default=new_reference_code
++    )
+     # Optional origin; deleting a construction project never deletes a listing.
+     source_project_id: Mapped[uuid.UUID | None] = mapped_column(
+         ForeignKey("projects.id", ondelete="SET NULL"), index=True
+diff --git a/professional/backend/app/modules/property/service.py b/professional/backend/app/modules/property/service.py
+index 1b4f964..cc973d1 100644
+--- a/professional/backend/app/modules/property/service.py
++++ b/professional/backend/app/modules/property/service.py
+@@ -18,6 +18,7 @@ from typing import Any
+ 
+ from fastapi import HTTPException
+ from sqlalchemy import desc, func, or_, select
++from sqlalchemy.exc import IntegrityError
+ from sqlalchemy.orm import Session, selectinload
+ 
+ from app.core.local_time import local_iso
+@@ -29,6 +30,7 @@ from app.modules.projects.models import Project
+ from app.modules.projects.notices import create_request_notification
+ from app.modules.projects.people import can_view_private_contact
+ from app.modules.property.models import (
++    BUY_REFERENCE_PREFIX,
+     PROPERTY_PUBLIC_STATUSES,
+     PROPERTY_REQUEST_TYPE,
+     PROPERTY_STATUS_DRAFT,
+@@ -36,9 +38,11 @@ from app.modules.property.models import (
+     PROPERTY_STATUS_SOLD,
+     PROPERTY_STATUS_TRANSITIONS,
+     PROPERTY_STATUSES,
++    SELL_REFERENCE_PREFIX,
+     PropertyEnquiry,
+     PropertyListing,
+     PropertyListingImage,
++    new_reference_code,
+ )
+ from app.modules.property.schemas import (
+     PropertyListingCreate,
+@@ -51,6 +55,8 @@ from app.modules.property.schemas import (
+ # The roles that may own a listing.
+ PROPERTY_SELLER_ROLES = (ROLE_OWNER, ROLE_BUILDER)
+ LISTING_NOT_FOUND = "Property listing not found"
++# Draws of a new Property ID before giving up (a repeat is about one in 10^14).
++REFERENCE_CODE_ATTEMPTS = 5
+ 
+ 
+ def property_request_payload(listing: PropertyListing | None) -> dict[str, Any]:
+@@ -80,12 +86,20 @@ def owned_property_listing(database: Session, user: User, listing_id: uuid.UUID)
+ 
+ 
+ def property_listing_payload(
+-    listing: PropertyListing, seller: User | None = None, can_view_contact: bool = False, include_images: bool = True
++    listing: PropertyListing,
++    seller: User | None = None,
++    can_view_contact: bool = False,
++    include_images: bool = True,
++    as_seller: bool = True,
+ ) -> dict[str, Any]:
+     """One listing as the API returns it; the seller's phone and e-mail only with
+-    `can_view_contact`."""
++    `can_view_contact`. The Property ID reads SE-<code> to the seller (`as_seller`) and
++    BY-<code> to a buyer; the code is the same."""
++    prefix = SELL_REFERENCE_PREFIX if as_seller else BUY_REFERENCE_PREFIX
+     payload: dict[str, Any] = {
+         "id": listing.id,
++        "reference_code": listing.reference_code,
++        "property_reference": f"{prefix}{listing.reference_code}",
+         "seller_id": listing.seller_id,
+         "source_project_id": listing.source_project_id,
+         "title": listing.title,
+@@ -216,6 +230,8 @@ class PropertyListingService:
+             raise HTTPException(status_code=400, detail="Price cannot be negative")
+         listing = PropertyListing(
+             seller_id=user.id,
++            # The short Property ID, drawn here once and never changed afterwards.
++            reference_code=new_reference_code(),
+             source_project_id=verify_property_source_project(self.database, user, payload.source_project_id),
+             title=payload.title.strip(),
+             description=payload.description,
+@@ -243,14 +259,29 @@ class PropertyListingService:
+             # Always DRAFT: publishing is its own step.
+             status=PROPERTY_STATUS_DRAFT,
+         )
+-        self.database.add(listing)
+-        self.database.flush()
++        self.add_with_reference_code(listing)
+         if payload.image_urls:
+             replace_property_listing_images(self.database, listing, payload.image_urls)
+         self.database.commit()
+         self.database.refresh(listing)
+         return property_listing_payload(listing, user, can_view_contact=True)
+ 
++    def add_with_reference_code(self, listing: PropertyListing) -> None:
++        """Insert a new listing with its Property ID, drawing another code if one is
++        already taken (only that unique constraint is retried)."""
++        for attempt in range(REFERENCE_CODE_ATTEMPTS):
++            if attempt:
++                listing.reference_code = new_reference_code()
++            try:
++                with self.database.begin_nested():
++                    self.database.add(listing)
++                    self.database.flush()
++                return
++            except IntegrityError as error:
++                if "uq_property_listings__reference_code" not in str(error.orig):
++                    raise
++        raise HTTPException(status_code=503, detail="Could not create the property listing, please try again")
++
+     def fetch_my_property_listings(self, status_filter: str | None, user: User) -> list[dict[str, Any]]:
+         ensure_property_seller(user)
+         statement = select(PropertyListing).where(PropertyListing.seller_id == user.id)
+@@ -327,7 +358,10 @@ class PropertyListingService:
+             )
+         ).all()
+         return {
+-            "listings": [property_listing_payload(listing, seller, can_view_contact=False) for listing, seller in rows],
++            "listings": [
++                property_listing_payload(listing, seller, can_view_contact=False, as_seller=False)
++                for listing, seller in rows
++            ],
+             "property_types": sorted({value for value, _city in available if value}),
+             "cities": sorted(available_cities.values(), key=str.lower),
+         }
+@@ -343,7 +377,7 @@ class PropertyListingService:
+             raise HTTPException(status_code=404, detail=LISTING_NOT_FOUND)
+         seller = self.database.get(User, listing.seller_id)
+         can_view_contact = is_seller or (seller is not None and can_view_private_contact(self.database, user, seller))
+-        return property_listing_payload(listing, seller, can_view_contact=can_view_contact)
++        return property_listing_payload(listing, seller, can_view_contact=can_view_contact, as_seller=is_seller)
+ 
+     def update_property_listing(
+         self, listing_id: uuid.UUID, payload: PropertyListingUpdate, user: User
+diff --git a/professional/backend/tests/property/test_property.py b/professional/backend/tests/property/test_property.py
+index 4c103b3..21ec79e 100644
+--- a/professional/backend/tests/property/test_property.py
++++ b/professional/backend/tests/property/test_property.py
+@@ -3,6 +3,7 @@ browse and detail in their own locality, enquiries answered through /project-req
+ as before; who may reach each (the old 403/404 answers), and what property unblocks
+ elsewhere (contact on an accepted enquiry, listing media in file access)."""
+ 
++import re
+ import uuid
+ from typing import Any
+ 
+@@ -21,7 +22,7 @@ from support.test_support import build
+ from app.modules.identity.models import ROLE_SUPPLIER
+ from app.modules.property import links
+ from app.modules.property import router as property_router
+-from app.modules.property.models import PropertyEnquiry
++from app.modules.property.models import PropertyEnquiry, PropertyListing
+ 
+ HOUSE = {"title": "3 BHK villa", "description": "Corner plot, east facing.", "property_type": "INDEPENDENT_HOUSE",
+          "listing_type": "SALE", "address": "4 Lake Road, Bengaluru", "pincode": "560001", "price": 9500000,
+@@ -170,3 +171,35 @@ def test_buyers_browse_enquire_and_the_seller_answers(client: TestClient, databa
+ 
+     assert seller.delete(f"/property-listings/{listing['id']}").json() == {"deleted": True}
+     assert database.scalar(select(func.count(PropertyEnquiry.id))) == 0
++
++
++def test_every_listing_gets_a_permanent_unique_property_id(
++    client: TestClient, database: Session, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    seller = owner(client, database)
++    listing = listed(seller)
++    code = listing["reference_code"]
++    assert re.fullmatch(r"[0-9A-Z]{9}", code), code
++    # The seller reads SE-<code> everywhere they manage it, the buyer BY-<code>.
++    assert listing["property_reference"] == f"SE-{code}"
++    assert [row["property_reference"] for row in seller.get("/property-listings/mine").json()] == [f"SE-{code}"]
++    assert seller.get(f"/property-listings/{listing['id']}").json()["property_reference"] == f"SE-{code}"
++    buyer = owner(client, database, "buyer@example.in", "9876500009")
++    browsed = buyer.get("/property-listings").json()["listings"]
++    assert [(row["reference_code"], row["property_reference"]) for row in browsed] == [(code, f"BY-{code}")]
++    assert buyer.get(f"/property-listings/{listing['id']}").json()["property_reference"] == f"BY-{code}"
++
++    # Never changed: not by an edit (a code in the body is ignored), the gallery or a status move.
++    base = f"/property-listings/{listing['id']}"
++    assert seller.patch(base, json={"title": "Renamed", "reference_code": "AAAAAAAAA"}).json()["reference_code"] == code
++    assert put(seller, f"{base}/images", {"image_urls": ["/files/c"]}).json()["reference_code"] == code
++    assert seller.patch(f"{base}/status", json={"status": "UNDER_OFFER"}).json()["reference_code"] == code
++    assert seller.get(base).json()["reference_code"] == code
++
++    # A code already taken is drawn again rather than failing the listing.
++    draws = iter([code, "NEWCODE01"])
++    monkeypatch.setattr("app.modules.property.service.new_reference_code", lambda: next(draws))
++    retried = seller.post("/property-listings", json=HOUSE)
++    assert retried.status_code == 200, retried.text
++    assert (retried.json()["reference_code"], retried.json()["property_reference"]) == ("NEWCODE01", "SE-NEWCODE01")
++    assert database.scalar(select(func.count(PropertyListing.id))) == 2

@@ -128,6 +128,11 @@ def empty_written_tables() -> None:
     because two tables reference each other, is TRUNCATEd (CASCADE). The old
     TRUNCATE ... CASCADE of all ~100 tables cost ~1.8 s per test. Tests keep their real
     commits, and every test still starts with every table empty.
+
+    Property listings and the Property ID registry refuse TRUNCATE too (and a listing
+    DELETE only archives it). Here, and only here, their triggers are switched off for the
+    TRUNCATE and back on, inside this one transaction: if anything fails, the rollback
+    undoes the switch with everything else, so the triggers are never left off.
     """
     tables = list(Base.metadata.sorted_tables)
     probe = " UNION ALL ".join(
@@ -157,7 +162,13 @@ def empty_written_tables() -> None:
                 # Two tables referencing each other (project_awards and their offers).
                 refused.append(table)
         if refused:
+            # Every guarded table, not only the refused ones: CASCADE can reach the others.
+            switched = [table for table in tables if table.name in guarded]
+            for table in switched:
+                connection.execute(text(f"ALTER TABLE {qualified(table)} DISABLE TRIGGER USER"))
             connection.execute(text(f"TRUNCATE {', '.join(qualified(table) for table in refused)} CASCADE"))
+            for table in switched:
+                connection.execute(text(f"ALTER TABLE {qualified(table)} ENABLE TRIGGER USER"))
 
 
 ClientFactory = Callable[..., TestClient]

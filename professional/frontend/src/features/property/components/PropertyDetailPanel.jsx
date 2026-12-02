@@ -35,6 +35,7 @@ import { formatMoney } from '../../../shared/utils/countryConfig.js'
 import { formatNumber } from '../../../shared/utils/formatters.js'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { codeLabel, facingLabel, listingBedrooms, readableCode } from './PropertyCard.jsx'
+import PropertyId from './PropertyId.jsx'
 
 // The seller's role code as the role name the rest of the app shows.
 const SELLER_ROLE_KEYS = {
@@ -149,6 +150,10 @@ export default function PropertyDetailPanel({ listing, onClose, footer }) {
               {/* The address the seller typed, then their city and state. */}
               <span>{td([listing.address, listing.city, listing.state].filter(Boolean).join(', '))}{listing.pincode ? `, ${listing.pincode}` : ''}</span>
             </p>
+
+            <div className="mt-2">
+              <PropertyId reference={listing.property_reference} wrap />
+            </div>
 
             <div className="mt-4 grid grid-cols-2 gap-2">
               <Fact icon={BedDouble} label={t('property.bedrooms')} value={listingBedrooms(listing) > 0 ? listingBedrooms(listing) : ''} />
