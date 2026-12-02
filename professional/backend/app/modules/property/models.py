@@ -61,12 +61,13 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     event,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.config import PROFESSIONAL_SCHEMA
 from app.database.base import Base, UuidPrimaryKeyMixin
-from app.database.types import NaiveUtcTimestamp
+from app.database.types import NaiveUtcTimestamp, naive_utc_now
 from app.modules.labour_supply.models import account_fk, created_at_column
 
 PROPERTY_STATUS_DRAFT = "DRAFT"
@@ -83,6 +84,8 @@ PROPERTY_STATUSES = (
 )
 # What a buyer browsing the market can see.
 PROPERTY_PUBLIC_STATUSES = (PROPERTY_STATUS_LISTED, PROPERTY_STATUS_UNDER_OFFER)
+# The listing kind the Buy search shows, in every locality (a constant, not a column).
+LISTING_TYPE_SALE = "SALE"
 # Which status may follow which; any other move is refused.
 PROPERTY_STATUS_TRANSITIONS = {
     PROPERTY_STATUS_DRAFT: (PROPERTY_STATUS_LISTED, PROPERTY_STATUS_WITHDRAWN),
@@ -229,6 +232,33 @@ class PropertyEnquiry(UuidPrimaryKeyMixin, Base):
     request_type = PROPERTY_REQUEST_TYPE
     project_id = None
     project = None
+
+
+class PropertyContactReveal(UuidPrimaryKeyMixin, Base):
+    """A buyer who asked for a seller's phone through Get Owner Details (migration 0015):
+    one row per listing and buyer, counted again when they ask again. `contact_phone` is
+    the buyer's own number as they confirmed it, kept so the seller knows who asked."""
+
+    __tablename__ = "property_contact_reveals"
+    __table_args__ = (
+        UniqueConstraint("listing_id", "buyer_user_id"),
+        CheckConstraint("reveal_count >= 1", name="reveal_count"),
+        Index("ix_property_contact_reveals__seller_user_id_created_at", "seller_user_id", "created_at"),
+    )
+
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("property_listings.id", ondelete="RESTRICT"), nullable=False
+    )
+    buyer_id: Mapped[uuid.UUID] = account_fk("buyer_user_id")
+    seller_id: Mapped[uuid.UUID] = mapped_column(
+        "seller_user_id", ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    contact_phone: Mapped[str] = mapped_column(String(15), nullable=False)
+    reveal_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    created_at: Mapped[datetime] = created_at_column()
+    last_revealed_at: Mapped[datetime] = mapped_column(
+        NaiveUtcTimestamp, nullable=False, default=naive_utc_now, server_default=text("now()")
+    )
 
 
 # ---- the database side: the same SQL as migrations 0012, 0013 and 0014 (tests compare

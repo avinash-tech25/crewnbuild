@@ -15,11 +15,12 @@
 import { DisclaimerNote } from '../../../shared/ui/DisclaimerNote.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { ChevronDown, Loader2, Pencil, Plus, Search, Send, Store } from 'lucide-react'
+import { Loader2, Pencil, Plus, Search, Send, Store } from 'lucide-react'
 import SellListingCard from './SellListingCard.jsx'
 import { CardGrid } from '../../../shared/ui/ListCard.jsx'
 import PropertyDetailPanel from './PropertyDetailPanel.jsx'
 import PropertyForm from './PropertyForm.jsx'
+import BuySearchPanel from './BuySearchPanel.jsx'
 import BudgetInWords from '../../../shared/ui/BudgetInWords.jsx'
 import EmptyState from '../../../shared/dashboard/EmptyState.jsx'
 import {
@@ -27,7 +28,6 @@ import {
   deletePropertyListing,
   fetchMyPropertyListings,
   fetchPropertyListing,
-  fetchPropertyListings,
   updatePropertyListing,
   updatePropertyListingImages,
   updatePropertyListingStatus,
@@ -35,18 +35,6 @@ import {
 } from '../propertyApi.js'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { useProfileGate, useResumeGatedAction } from '../../../shared/hooks/useProfileGate.js'
-
-const FIELD_CLASS = 'h-10 rounded-xl border border-oc-line bg-white px-3 text-sm text-oc-ink outline-none transition placeholder:text-oc-faint focus:border-ocbrand-400 focus:ring-2 focus:ring-ocbrand-100'
-
-// A dropdown in the same style as the other pages' filters.
-function FilterSelect({ children, ...props }) {
-  return (
-    <span className="relative block min-w-0">
-      <select {...props} className={`${FIELD_CLASS} w-full appearance-none pe-9`}>{children}</select>
-      <ChevronDown className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-    </span>
-  )
-}
 
 // Which lifecycle moves are offered as a button, per status. The server owns the
 // rule; this only decides what is worth showing, and an illegal move it somehow
@@ -80,21 +68,7 @@ export default function PropertyBuySellHub({
   // the server refuses a self-request regardless.
   const currentUserId = useSelector((state) => state.auth.user?.id)
 
-  // --- Buy
-  const [feed, setFeed] = useState({ listings: [], property_types: [], cities: [] })
-  const [loadingFeed, setLoadingFeed] = useState(false)
-  const [searchInput, setSearchInput] = useState('')
-  const [filters, setFilters] = useState({ search: '', propertyType: '', city: '', bedrooms: '', maxPrice: '' })
-
-  // Search as you type: the search runs once typing pauses, so each keystroke
-  // does not send its own request. Clearing the box brings every property back.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const search = searchInput.trim()
-      setFilters((current) => (current.search === search ? current : { ...current, search }))
-    }, 400)
-    return () => clearTimeout(timer)
-  }, [searchInput])
+  // --- Buy: the search, its filters and results live in BuySearchPanel.
 
   // --- Sell
   const [myListings, setMyListings] = useState([])
@@ -118,22 +92,6 @@ export default function PropertyBuySellHub({
   const [sendingRequest, setSendingRequest] = useState(false)
   const [requestMessage, setRequestMessage] = useState('')
 
-  // Only the newest search may fill the grid: changing filters quickly sends
-  // several requests, and an older answer arriving last must not overwrite it.
-  const feedRequestRef = useRef(0)
-  const loadFeed = useCallback(async () => {
-    const requestId = ++feedRequestRef.current
-    setLoadingFeed(true)
-    try {
-      const nextFeed = await fetchPropertyListings(filters)
-      if (requestId === feedRequestRef.current) setFeed(nextFeed)
-    } catch {
-      if (requestId === feedRequestRef.current) setFeed({ listings: [], property_types: [], cities: [] })
-    } finally {
-      if (requestId === feedRequestRef.current) setLoadingFeed(false)
-    }
-  }, [filters])
-
   const loadMine = useCallback(async () => {
     setLoadingMine(true)
     try {
@@ -144,10 +102,6 @@ export default function PropertyBuySellHub({
       setLoadingMine(false)
     }
   }, [])
-
-  useEffect(() => {
-    if (activeTab === 'buy') loadFeed()
-  }, [activeTab, loadFeed])
 
   useEffect(() => {
     if (activeTab === 'sell') loadMine()
@@ -325,81 +279,9 @@ export default function PropertyBuySellHub({
       </div>
 
       {/* ------------------------------------------------------------- BUY */}
-      {activeTab === 'buy' && (
-        <div className="space-y-4">
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              // Enter searches straight away instead of waiting for the pause.
-              const search = searchInput.trim()
-              setFilters((current) => (current.search === search ? current : { ...current, search }))
-            }}
-            className="grid gap-2 rounded-2xl border border-oc-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-5"
-          >
-            <label className="relative lg:col-span-2">
-              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder={t('property.searchPh')}
-                aria-label={t('property.searchPh')}
-                className={`${FIELD_CLASS} w-full ps-9`}
-              />
-            </label>
-            <FilterSelect
-              value={filters.propertyType}
-              onChange={(event) => setFilters((current) => ({ ...current, propertyType: event.target.value }))}
-              aria-label={t('property.type')}
-            >
-              <option value="">{t('property.filter.allTypes')}</option>
-              {feed.property_types.map((type) => (
-                <option key={type} value={type}>{t(`property.type.${type}`)}</option>
-              ))}
-            </FilterSelect>
-            <FilterSelect
-              value={filters.city}
-              onChange={(event) => setFilters((current) => ({ ...current, city: event.target.value }))}
-              aria-label={t('property.form.cityPh')}
-            >
-              <option value="">{t('property.filter.allCities')}</option>
-              {/* City names as the sellers typed them. */}
-              {feed.cities.map((city) => (
-                <option key={city} value={city}>{td(city)}</option>
-              ))}
-            </FilterSelect>
-            <FilterSelect
-              value={filters.bedrooms}
-              onChange={(event) => setFilters((current) => ({ ...current, bedrooms: event.target.value }))}
-              aria-label={t('property.bedrooms')}
-            >
-              <option value="">{t('property.filter.anyBhk')}</option>
-              {[1, 2, 3, 4, 5].map((count) => (
-                <option key={count} value={count}>{t('ui.owner.bhkPlus', { count })}</option>
-              ))}
-            </FilterSelect>
-          </form>
-
-          {loadingFeed ? (
-            <div className="grid place-items-center py-10 text-oc-muted">
-              <Loader2 className="h-5 w-5 animate-spin" />
-            </div>
-          ) : feed.listings.length ? (
-            /* The same card as Sell, so a property reads the same whether you
-               are browsing the market or managing your own. */
-            <>
-            <CardGrid testId="property-feed-cards">
-              {feed.listings.map((listing) => (
-                <SellListingCard key={listing.id} listing={listing} browse onOpen={() => openDetail(listing)} />
-              ))}
-            </CardGrid>
-            <DisclaimerNote kind="property" className="mt-3" />
-            </>
-          ) : (
-            <EmptyState icon={Search} title={t('property.empty.noneTitle')} message={t('property.empty.noneMessage')} />
-          )}
-        </div>
-      )}
+      {/* City, up to three localities, filters and results: BuySearchPanel. A card
+          opens the same detail panel as before (openDetail). */}
+      {activeTab === 'buy' && <BuySearchPanel onOpenListing={openDetail} />}
 
       {/* ------------------------------------------------------------ SELL */}
       {activeTab === 'sell' && (

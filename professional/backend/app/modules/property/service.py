@@ -6,10 +6,11 @@ that an optional source project belongs to the seller. Only the seller reaches a
 listing's edit, gallery, status, delete and enquiry list: anyone else gets 404
 "Property listing not found", so listing ids cannot be probed. A deleted listing is
 archived, not removed (models.py), and answers exactly as a removed one did: 404 for
-everyone, absent from every list. A buyer sees only
-published listings in their own locality (pincode in India, else the country), never
-their own, and never the seller's phone or e-mail until an enquiry or request between
-them is accepted.
+everyone, absent from every list. A buyer may open any
+published listing for sale (the Buy search, search_service.py, spans every locality);
+the older browse list still shows only the buyer's own locality (pincode in India, else
+the country). Never their own, and never the seller's phone or e-mail until an enquiry
+or request between them is accepted.
 
 An enquiry is answered through the existing /project-requests accept and reject
 endpoints (property links), as the old requests rows were.
@@ -34,6 +35,7 @@ from app.modules.projects.notices import create_request_notification
 from app.modules.projects.people import can_view_private_contact
 from app.modules.property.models import (
     BUY_REFERENCE_PREFIX,
+    LISTING_TYPE_SALE,
     PROPERTY_PUBLIC_STATUSES,
     PROPERTY_REQUEST_TYPE,
     PROPERTY_STATUS_DRAFT,
@@ -200,8 +202,16 @@ def apply_property_visibility(statement: Any, user: User) -> Any:
     return statement.where(PropertyListing.pincode == viewer_pincode)
 
 
+def is_for_sale(listing: PropertyListing) -> bool:
+    return (listing.listing_type or "").strip().upper() == LISTING_TYPE_SALE
+
+
 def buyer_may_see_listing(listing: PropertyListing, user: User) -> bool:
-    """The same rule as apply_property_visibility, for one loaded row."""
+    """Whether a buyer may open one loaded row: a listing for sale in any locality (the
+    Buy search spans every city), anything else only in the buyer's own locality, the
+    rule apply_property_visibility keeps for the older browse list."""
+    if is_for_sale(listing):
+        return True
     viewer_pincode, viewer_country = property_visibility_scope(user)
     if viewer_country and viewer_country != "India":
         return (listing.country or "") == viewer_country

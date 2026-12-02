@@ -163,9 +163,9 @@ describe('House Owner dashboard: profile and Buy & Sell', () => {
   })
 
   it('lists the published properties from the server', async () => {
-    const { server } = openOwner('/owner/buy-sell', {
-      'GET /property-listings': {
-        data: { property_types: [], cities: [], listings: [{
+    const { server } = openOwner('/owner/buy-sell?searched=1', {
+      'GET /property-listings/search': {
+        data: { total: 1, cities: [], listings: [{
           id: '0190a8b2-4c1e-7aa0-9f00-0000000000f1',
           title: 'Sunny 2BHK in Indiranagar',
           property_type: 'APARTMENT',
@@ -183,6 +183,6 @@ describe('House Owner dashboard: profile and Buy & Sell', () => {
       },
     })
     expect(await screen.findByText('Sunny 2BHK in Indiranagar', {}, FIND)).toBeInTheDocument()
-    expect(server.calls('GET /property-listings').length).toBeGreaterThan(0)
+    expect(server.calls('GET /property-listings/search').length).toBeGreaterThan(0)
   })
 })

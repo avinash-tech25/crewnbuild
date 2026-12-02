@@ -52,7 +52,7 @@ def test_every_property_route_needs_a_session(client: TestClient) -> None:
         for route in app_routes(client.app)
         if isinstance(route, APIRoute) and route.endpoint.__module__ == property_router.__name__
     ]
-    assert len(routes) == 10
+    assert len(routes) == 13
     for route in routes:
         path = route.path
         for name in route.param_convertors:
@@ -130,13 +130,21 @@ def test_buyers_browse_enquire_and_the_seller_answers(client: TestClient, databa
     far = owner(client, database, "far@example.in", "9876500010")
     far.user.pincode = "110001"
     database.commit()
-    assert far.get(f"/property-listings/{listing['id']}").status_code == 404
+    # A listing for sale opens in every locality (the Buy search spans them all); the
+    # older browse list still shows only the buyer's own pincode, and a listing for
+    # rent keeps the locality rule everywhere.
+    assert far.get(f"/property-listings/{listing['id']}").status_code == 200
     assert far.get("/property-listings").json()["listings"] == []
+    rental = listed(seller, title="Flat to let", listing_type="RENT", cover_image_url=f"/files/{uuid.uuid4()}")
+    assert buyer.get(f"/property-listings/{rental['id']}").status_code == 200
+    assert detail(far.get(f"/property-listings/{rental['id']}")) == "Property listing not found"
 
     # Wired back into file access: the cover opens for whoever may see the listing.
     cover = uuid.UUID(listing["cover_image_url"].rsplit("/", 1)[1])
     assert links.listing_shows_file_to(database, seller.user.id, cover, buyer.user)
-    assert not links.listing_shows_file_to(database, seller.user.id, cover, far.user)
+    assert links.listing_shows_file_to(database, seller.user.id, cover, far.user)
+    rental_cover = uuid.UUID(rental["cover_image_url"].rsplit("/", 1)[1])
+    assert not links.listing_shows_file_to(database, seller.user.id, rental_cover, far.user)
 
     enquiry = buyer.post(f"/property-listings/{listing['id']}/request", json={"offer_amount": 9000000})
     assert enquiry.status_code == 200, enquiry.text
@@ -146,7 +154,7 @@ def test_buyers_browse_enquire_and_the_seller_answers(client: TestClient, databa
     assert (again.status_code, detail(again)) == (409, "Request already sent")
     own = seller.post(f"/property-listings/{listing['id']}/request")
     assert detail(own) == "You cannot send a request on your own property"
-    assert detail(far.post(f"/property-listings/{listing['id']}/request")) == "Property listing not found"
+    assert detail(far.post(f"/property-listings/{rental['id']}/request")) == "Property listing not found"
     on_listing = seller.get(f"/property-listings/{listing['id']}/requests").json()
     assert [(row["buyer_name"], row["offer_amount"]) for row in on_listing] == [("buyer", 9000000.0)]
 
