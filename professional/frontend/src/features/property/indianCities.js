@@ -3,8 +3,9 @@
  * spellings people (and older India Post data) use for it.
  *
  * `canonicalCity('Bangalore')` is 'Bengaluru'; a city not listed here keeps its own
- * name. The backend search treats the same spellings as one city
- * (app/modules/property/city_names.py); keep the two alias tables the same.
+ * name, and India Post's district names for a city ('K.V.Rangareddy') read as that city.
+ * The backend search treats the same names as one city (app/modules/property/city_names.py);
+ * keep the two alias and area-name tables the same.
  */
 export const MAJOR_CITIES = [
   'Agra', 'Ahmedabad', 'Amritsar', 'Bengaluru', 'Bhopal', 'Bhubaneswar', 'Chandigarh', 'Chennai',
@@ -39,14 +40,27 @@ export const CITY_ALIASES = {
   Bhubaneswar: ['Bhubaneshwar'],
 }
 
-/** A city name compared loosely: case, dots and extra spaces do not count. */
-export const cityKey = (name) => String(name || '').toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim()
+/**
+ * India Post district and postal-division names that a listing's City may hold (the sell
+ * form fills City from the pincode's division or district) and that mean this city.
+ */
+export const CITY_AREA_NAMES = {
+  Hyderabad: [
+    'Hyderabad City', 'Cyberabad', 'K.V.Rangareddy', 'Rangareddy', 'Ranga Reddy',
+    'Medchal', 'Medchal Malkajgiri', 'Medchal-Malkajgiri',
+  ],
+}
+
+/** A city name compared loosely: case and extra spaces do not count, and a dot is a space. */
+export const cityKey = (name) => String(name || '').toLowerCase().replace(/\./g, ' ').replace(/\s+/g, ' ').trim()
 
 const CANONICAL = new Map()
 for (const city of MAJOR_CITIES) CANONICAL.set(cityKey(city), city)
-for (const [city, aliases] of Object.entries(CITY_ALIASES)) {
-  CANONICAL.set(cityKey(city), city)
-  for (const alias of aliases) CANONICAL.set(cityKey(alias), city)
+for (const table of [CITY_ALIASES, CITY_AREA_NAMES]) {
+  for (const [city, aliases] of Object.entries(table)) {
+    CANONICAL.set(cityKey(city), city)
+    for (const alias of aliases) CANONICAL.set(cityKey(alias), city)
+  }
 }
 
 /** The one name of a city ('Vizag' -> 'Visakhapatnam'); an unlisted city keeps its own, trimmed. */

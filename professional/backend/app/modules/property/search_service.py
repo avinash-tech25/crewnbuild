@@ -220,9 +220,7 @@ class PropertySearchService:
         exact, above = bedroom_choices(chosen.bhk)
         if chosen.min_price is not None and chosen.max_price is not None and chosen.min_price > chosen.max_price:
             raise HTTPException(status_code=422, detail=BAD_PRICE_RANGE)
-        located = self.repository.matching_any(
-            self.repository.in_city(self.repository.for_sale_to(user.id), wanted_city), wanted
-        )
+        located = self.repository.located(self.repository.for_sale_to(user.id), wanted_city, wanted)
         statement = self.repository.filtered(
             located,
             bedrooms=exact,

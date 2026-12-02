@@ -316,3 +316,35 @@ def test_suggestions_still_come_when_india_post_is_down(
     assert buyer.get("/property-listings/localities", params={"q": "m"}).json() == {
         "suggestions": [], "india_post": "skipped",
     }  # fmt: skip
+
+
+GACHIBOWLI = {**MADHAPUR, "title": "Gachibowli flat", "pincode": "500032", "city": "Hyderabad City",
+              "address": "Gachibowli, K.V.Rangareddy, Telangana, Hyderabad City, Telangana"}  # fmt: skip
+
+
+def test_a_pincode_chip_finds_its_listings_whatever_their_city_field_says(
+    client: TestClient, database: Session
+) -> None:
+    seller = owner(client, database)
+    listed(seller, GACHIBOWLI)  # the City field holds India Post's division
+    listed(seller, GACHIBOWLI, title="Rangareddy flat", city="K.V. Rangareddy")
+    listed(seller, GACHIBOWLI, title="Serilingampally flat", city="Serilingampally",
+           address="Plot 9, Serilingampally, Telangana")  # fmt: skip
+    # The same pincode typed into a listing in another city.
+    listed(seller, GACHIBOWLI, title="Chennai flat", city="Chennai", state="Tamil Nadu",
+           address="Gachibowli Street, Chennai")  # fmt: skip
+    listed(seller, GACHIBOWLI, title="Warangal flat", city="Warangal", address="Hanamkonda, Warangal")
+    buyer = owner(client, database, "buyer@example.in", "9876500009")
+
+    # The reported case: city Hyderabad, chip Gachibowli|500032.
+    assert titles(search(buyer, city="Hyderabad", localities=["Gachibowli|500032"])) == [
+        "Gachibowli flat", "Rangareddy flat", "Serilingampally flat",
+    ]  # fmt: skip
+    # India Post district and division names are read as Hyderabad, chips or not.
+    assert titles(search(buyer, city="Hyderabad")) == ["Gachibowli flat", "Rangareddy flat"]
+    # A name-only chip still keeps to the city.
+    assert titles(search(buyer, city="Hyderabad", localities=["Gachibowli"])) == ["Gachibowli flat", "Rangareddy flat"]
+    assert titles(search(buyer, city="Chennai", localities=["Gachibowli"])) == ["Chennai flat"]
+    assert titles(search(buyer, city="Chennai", localities=["Gachibowli|500032"])) == ["Chennai flat"]
+    # No city chosen: the pincode alone.
+    assert len(titles(search(buyer, localities=["Gachibowli|500032"]))) == 5

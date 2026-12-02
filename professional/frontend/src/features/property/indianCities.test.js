@@ -13,6 +13,11 @@ describe('Indian city names', () => {
     expect(canonicalCity('')).toBe('')
     expect(sameCity('Bangalore', 'bengaluru')).toBe(true)
     expect(sameCity('Vizag', 'Hyderabad')).toBe(false)
+    // India Post district and division names a listing's City may hold.
+    for (const name of ['K.V.Rangareddy', 'K. V. Rangareddy', 'Rangareddy', 'Medchal', 'Hyderabad City']) {
+      expect(canonicalCity(name)).toBe('Hyderabad')
+    }
+    expect(profileCity({ location: 'Gachibowli, K.V.Rangareddy, Telangana' })).toBe('Hyderabad')
   })
 
   it('lists about forty major cities, A to Z, with no duplicates', () => {

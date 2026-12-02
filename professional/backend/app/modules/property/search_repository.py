@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, Select, and_, asc, desc, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.modules.property.city_names import city_spellings
+from app.modules.property.city_names import city_keys, city_state, other_city_keys
 from app.modules.property.models import LISTING_TYPE_SALE, PROPERTY_PUBLIC_STATUSES, PropertyListing
 
 # A query over listings (its row type is left open: the count and column reads reshape it).
@@ -25,6 +25,11 @@ def normalised(column: Any) -> ColumnElement[str]:
     return func.lower(func.trim(column))
 
 
+def loose_key(column: Any) -> ColumnElement[str]:
+    """The column as city_names.city_key reads a name: dots as spaces, single spaces, lower case."""
+    return func.lower(func.trim(func.regexp_replace(func.replace(column, ".", " "), r"\s+", " ", "g")))
+
+
 class PropertySearchRepository:
     def __init__(self, database: Session) -> None:
         self.database = database
@@ -39,28 +44,54 @@ class PropertySearchRepository:
         )
 
     @staticmethod
-    def in_city(statement: ListingQuery, city: str | None) -> ListingQuery:
-        """The city under any of its usual spellings (Bangalore is Bengaluru)."""
-        spellings = city_spellings(city)
-        if spellings:
-            statement = statement.where(normalised(PropertyListing.city).in_(spellings))
-        return statement
+    def city_clause(city: str | None) -> ColumnElement[bool] | None:
+        """The listing's city is this city under any name it goes by: its other
+        spellings (Bangalore is Bengaluru) and its India Post area names (K.V.Rangareddy
+        and "Hyderabad City" are Hyderabad). None when no city is chosen."""
+        keys = city_keys(city)
+        return loose_key(PropertyListing.city).in_(keys) if keys else None
 
-    @staticmethod
-    def matching_any(statement: ListingQuery, localities: Sequence[tuple[str, str | None]]) -> ListingQuery:
-        """At least one locality (name, pincode) matches: its name appears in the address
-        or city, or is the pincode, or its own pincode is the listing's."""
+    @classmethod
+    def in_city(cls, statement: ListingQuery, city: str | None) -> ListingQuery:
+        clause = cls.city_clause(city)
+        return statement if clause is None else statement.where(clause)
+
+    @classmethod
+    def located(
+        cls, statement: ListingQuery, city: str | None, localities: Sequence[tuple[str, str | None]]
+    ) -> ListingQuery:
+        """In the city and matching at least one locality chip, where a chip matches:
+
+        - by name (any chip): the name appears in the address or city, or is the
+          pincode; the listing must be in the chosen city;
+        - by pincode (a chip that carries one): the listing's pincode is the chip's,
+          whatever its city field says, so long as it is not another known city and,
+          when the chosen city's state is known, the listing is in that state.
+
+        No chips: the city alone."""
+        in_place = cls.city_clause(city)
         if not localities:
-            return statement
-        clauses: list[ColumnElement[bool]] = []
-        for name, pincode in localities:
+            return statement if in_place is None else statement.where(in_place)
+        names: list[ColumnElement[bool]] = []
+        for name, _pincode in localities:
             pattern = like_pattern(name)
-            clauses.append(PropertyListing.address.ilike(pattern, escape="\\"))
-            clauses.append(PropertyListing.city.ilike(pattern, escape="\\"))
-            clauses.append(func.trim(PropertyListing.pincode) == name)
-            if pincode:
-                clauses.append(func.trim(PropertyListing.pincode) == pincode)
-        return statement.where(or_(*clauses))
+            names.append(PropertyListing.address.ilike(pattern, escape="\\"))
+            names.append(PropertyListing.city.ilike(pattern, escape="\\"))
+            names.append(func.trim(PropertyListing.pincode) == name)
+        by_name = or_(*names) if in_place is None else and_(in_place, or_(*names))
+        pincodes = sorted({pincode for _name, pincode in localities if pincode})
+        if not pincodes:
+            return statement.where(by_name)
+        by_pincode: ColumnElement[bool] = func.trim(PropertyListing.pincode).in_(pincodes)
+        if in_place is not None:
+            not_elsewhere: ColumnElement[bool] = loose_key(PropertyListing.city).not_in(other_city_keys(city))
+            state = city_state(city)
+            if state:
+                not_elsewhere = and_(
+                    not_elsewhere, normalised(func.coalesce(PropertyListing.state, "")) == state.lower()
+                )
+            by_pincode = and_(by_pincode, or_(in_place, not_elsewhere))
+        return statement.where(or_(by_name, by_pincode))
 
     @staticmethod
     def filtered(

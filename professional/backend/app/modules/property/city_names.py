@@ -1,13 +1,14 @@
 """Indian city names for the Buy search: one name per city, the usual other spellings,
 its state, and the India Post district names its post offices are filed under.
 
-    city_spellings("Vizag")   ["visakhapatnam", "vizag", "vishakhapatnam", ...]
+    city_keys("Vizag")        ["visakhapatnam", "vizag", "vishakhapatnam", ...]
     canonical_city("Bangalore")  "Bengaluru"
+    canonical_city("K.V.Rangareddy")  "Hyderabad" (an India Post district name)
     city_state("Hyderabad")   "Telangana"
     city_districts("Hyderabad")  {"hyderabad", "k.v.rangareddy", "rangareddy", ...}
 
-The web app has the same alias table (src/features/property/indianCities.js); keep the
-two the same.
+The web app has the same alias and area-name tables (src/features/property/indianCities.js);
+keep the two the same.
 """
 
 import re
@@ -36,6 +37,16 @@ CITY_ALIASES: dict[str, tuple[str, ...]] = {
     "Bhubaneswar": ("Bhubaneshwar",),
 }
 
+# India Post district and postal-division names that a listing's city field may hold
+# (the sell form fills City from the pincode's division or district) and that mean
+# this city. Read as the city everywhere: search, the city list, suggestions.
+CITY_AREA_NAMES: dict[str, tuple[str, ...]] = {
+    "Hyderabad": (
+        "Hyderabad City", "Cyberabad", "K.V.Rangareddy", "Rangareddy", "Ranga Reddy",
+        "Medchal", "Medchal Malkajgiri", "Medchal-Malkajgiri",
+    ),
+}  # fmt: skip
+
 # The state of each major city (the web app's list), for India Post suggestions.
 CITY_STATES: dict[str, str] = {
     "Agra": "Uttar Pradesh", "Ahmedabad": "Gujarat", "Amritsar": "Punjab", "Bengaluru": "Karnataka",
@@ -56,7 +67,6 @@ CITY_STATES: dict[str, str] = {
 
 # India Post districts a city's localities sit in, beyond the city's own spellings.
 CITY_DISTRICTS: dict[str, tuple[str, ...]] = {
-    "Hyderabad": ("K.V.Rangareddy", "Rangareddy", "Ranga Reddy", "Medchal Malkajgiri", "Medchal-malkajgiri"),
     "Bengaluru": ("Bangalore Urban", "Bengaluru Urban", "Bangalore Rural"),
     "Mumbai": ("Mumbai City", "Mumbai Suburban"),
     "Chennai": ("Kancheepuram", "Chengalpattu", "Tiruvallur"),
@@ -72,17 +82,24 @@ SPACES = re.compile(r"\s+")
 
 
 def city_key(name: str | None) -> str:
-    """Compared loosely: case, dots and extra spaces do not count."""
-    return SPACES.sub(" ", (name or "").replace(".", "")).strip().casefold()
+    """Compared loosely: case and extra spaces do not count, and a dot is a space
+    ("K.V.Rangareddy" and "K. V. Rangareddy" are the same)."""
+    return SPACES.sub(" ", (name or "").replace(".", " ")).strip().casefold()
 
 
 _CANONICAL: dict[str, str] = {}
 for _city in CITY_STATES:
     _CANONICAL[city_key(_city)] = _city
-for _city, _aliases in CITY_ALIASES.items():
-    _CANONICAL[city_key(_city)] = _city
-    for _alias in _aliases:
-        _CANONICAL[city_key(_alias)] = _city
+for _table in (CITY_ALIASES, CITY_AREA_NAMES):
+    for _city, _aliases in _table.items():
+        _CANONICAL[city_key(_city)] = _city
+        for _alias in _aliases:
+            _CANONICAL[city_key(_alias)] = _city
+
+
+def city_names(city: str) -> list[str]:
+    """A city's one name, its other spellings and its India Post area names."""
+    return [city, *CITY_ALIASES.get(city, ()), *CITY_AREA_NAMES.get(city, ())]
 
 
 def canonical_city(name: str | None) -> str:
@@ -90,21 +107,24 @@ def canonical_city(name: str | None) -> str:
     return _CANONICAL.get(city_key(name), SPACES.sub(" ", (name or "").strip()))
 
 
-def city_spellings(name: str | None) -> list[str]:
-    """Every lower-case spelling of the city, its one name first (for an SQL IN on
-    lower(trim(city)))."""
+def city_keys(name: str | None) -> list[str]:
+    """The loose keys (see city_key) of every name the city goes by, its one name first,
+    for an SQL IN on the listing city's own loose key."""
     city = canonical_city(name)
     if not city:
         return []
-    spellings = [city, *CITY_ALIASES.get(city, ())]
-    if city_key(name) not in {city_key(item) for item in spellings}:
-        spellings.append(SPACES.sub(" ", (name or "").strip()))
-    seen: list[str] = []
-    for spelling in spellings:
-        lowered = spelling.lower()
-        if lowered not in seen:
-            seen.append(lowered)
-    return seen
+    keys: list[str] = []
+    for item in [*city_names(city), name or ""]:
+        key = city_key(item)
+        if key and key not in keys:
+            keys.append(key)
+    return keys
+
+
+def other_city_keys(name: str | None) -> list[str]:
+    """Loose keys of every known city other than this one (sorted)."""
+    own = set(city_keys(name))
+    return sorted(key for key in _CANONICAL if key not in own)
 
 
 def city_state(name: str | None) -> str:
@@ -116,5 +136,4 @@ def city_districts(name: str | None) -> set[str]:
     city = canonical_city(name)
     if not city:
         return set()
-    names = [city, *CITY_ALIASES.get(city, ()), *CITY_DISTRICTS.get(city, ())]
-    return {city_key(item) for item in names}
+    return {city_key(item) for item in [*city_names(city), *CITY_DISTRICTS.get(city, ())]}
