@@ -52,7 +52,7 @@ def test_every_property_route_needs_a_session(client: TestClient) -> None:
         for route in app_routes(client.app)
         if isinstance(route, APIRoute) and route.endpoint.__module__ == property_router.__name__
     ]
-    assert len(routes) == 12
+    assert len(routes) == 13
     for route in routes:
         path = route.path
         for name in route.param_convertors:

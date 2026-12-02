@@ -107,3 +107,10 @@ class PropertyRequestCreate(BaseModel):
     path, the seller from the property)."""
 
     offer_amount: Amount | None = None
+
+
+class OwnerContactRequest(BaseModel):
+    """Get Owner Details: the buyer's own mobile number, confirmed (the listing comes
+    from the path)."""
+
+    phone: Annotated[str, Field(min_length=1, max_length=20)]

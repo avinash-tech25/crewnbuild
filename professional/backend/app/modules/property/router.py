@@ -5,6 +5,8 @@ answers unchanged, ids are UUIDs).
                                           detail, the gallery and the status
     /property-listings/search, /localities  the Buy search across every locality
                                           (House Owner and Builder only)
+    /property-listings/{id}/owner-contact the seller's phone after the buyer confirms
+                                          their own number (rate limited, recorded)
     /property-listings/{id}/request(s)    a buyer's enquiry, and the seller's list of them
 
 Enquiries are answered through the existing /project-requests accept and reject.
@@ -13,13 +15,17 @@ Enquiries are answered through the existing /project-requests accept and reject.
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import Principal, current_user, require_roles
+from app.auth.dependencies import Principal, app_settings, current_user, require_roles
+from app.core.client_address import visitor_address
+from app.core.config import Settings
 from app.database.session import get_db
 from app.modules.identity.models import ROLE_BUILDER, ROLE_OWNER, User
+from app.modules.property.contact_service import PropertyContactService
 from app.modules.property.schemas import (
+    OwnerContactRequest,
     PropertyListingCreate,
     PropertyListingImagesUpdate,
     PropertyListingStatusUpdate,
@@ -38,6 +44,10 @@ buy_search_roles = require_roles(ROLE_OWNER, ROLE_BUILDER)
 
 def get_property_listing_service(database: Session = Depends(get_db)) -> PropertyListingService:
     return PropertyListingService(database)
+
+
+def get_property_contact_service(database: Session = Depends(get_db)) -> PropertyContactService:
+    return PropertyContactService(database)
 
 
 def get_property_search_service(database: Session = Depends(get_db)) -> PropertySearchService:
@@ -202,3 +212,25 @@ def fetch_property_listing_requests(
 ):
     """The enquiries on one of the caller's own listings (404 for anyone else's)."""
     return service.fetch_property_listing_requests(listing_id=listing_id, user=user)
+
+
+# ---- Get Owner Details ----
+
+
+@router.post("/property-listings/{listing_id}/owner-contact")
+def reveal_property_owner_contact(
+    listing_id: uuid.UUID,
+    payload: OwnerContactRequest,
+    request: Request,
+    principal: Principal = Depends(buy_search_roles),
+    settings: Settings = Depends(app_settings),
+    service: PropertyContactService = Depends(get_property_contact_service),
+) -> dict[str, Any]:
+    """The seller's phone, once the buyer confirms the mobile number on their own account;
+    limited per account and per address, and recorded for the seller."""
+    return service.reveal_owner_contact(
+        listing_id=listing_id,
+        entered_phone=payload.phone,
+        user=principal.user,
+        client_address=visitor_address(request, settings.trusted_proxy_ips),
+    )
