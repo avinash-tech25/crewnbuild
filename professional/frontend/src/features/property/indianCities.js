@@ -46,8 +46,40 @@ export const CITY_ALIASES = {
  */
 export const CITY_AREA_NAMES = {
   Hyderabad: [
-    'Hyderabad City', 'Cyberabad', 'K.V.Rangareddy', 'Rangareddy', 'Ranga Reddy',
-    'Medchal', 'Medchal Malkajgiri', 'Medchal-Malkajgiri',
+    'Hyderabad City', 'Cyberabad', 'K.V.Rangareddy', 'Rangareddy', 'Ranga Reddy', 'Medchal',
+    'Medchal Malkajgiri', 'Medchal-Malkajgiri',
+  ],
+  Bengaluru: [
+    'Bengaluru Urban', 'Bangalore Urban', 'Bengaluru Rural', 'Bangalore Rural', 'Bangalore East',
+    'Bangalore West', 'Bangalore North', 'Bangalore South', 'Bangalore GPO',
+  ],
+  Mumbai: [
+    'Mumbai City', 'Mumbai Suburban', 'Mumbai East', 'Mumbai West', 'Mumbai North', 'Mumbai North East',
+    'Mumbai North West', 'Mumbai South', 'Mumbai Central', 'Mumbai GPO',
+  ],
+  Delhi: [
+    'Central Delhi', 'East Delhi', 'North Delhi', 'North East Delhi', 'North West Delhi', 'South Delhi',
+    'South East Delhi', 'South West Delhi', 'West Delhi', 'Shahdara', 'Delhi East', 'Delhi North',
+    'Delhi South', 'Delhi South West', 'Delhi West', 'Delhi GPO', 'New Delhi Central', 'New Delhi South',
+    'New Delhi West',
+  ],
+  Chennai: [
+    'Chennai City Central', 'Chennai City North', 'Chennai City South', 'Chennai GPO', 'Tambaram',
+  ],
+  Pune: [
+    'Pune City', 'Pune City East', 'Pune City West', 'Pune GPO',
+  ],
+  Kolkata: [
+    'Kolkata North', 'Kolkata South', 'Kolkata Central', 'Kolkata GPO',
+  ],
+  Ahmedabad: [
+    'Ahmadabad', 'Ahmedabad City', 'Ahmedabad GPO',
+  ],
+  Vijayawada: [
+    'NTR', 'Vijayawada (Urban)', 'Vijayawada (Rural)',
+  ],
+  Warangal: [
+    'Warangal Urban', 'Warangal Rural', 'Hanumakonda', 'Hanamkonda',
   ],
 }
 

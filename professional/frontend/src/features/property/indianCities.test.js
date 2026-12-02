@@ -18,6 +18,14 @@ describe('Indian city names', () => {
       expect(canonicalCity(name)).toBe('Hyderabad')
     }
     expect(profileCity({ location: 'Gachibowli, K.V.Rangareddy, Telangana' })).toBe('Hyderabad')
+    const areas = {
+      'Bengaluru Urban': 'Bengaluru', 'Bangalore Rural': 'Bengaluru', 'Mumbai Suburban': 'Mumbai',
+      'South West Delhi': 'Delhi', Shahdara: 'Delhi', 'Chennai City South': 'Chennai', Tambaram: 'Chennai',
+      'Pune City East': 'Pune', 'Kolkata North': 'Kolkata', Ahmadabad: 'Ahmedabad', Gurgaon: 'Gurugram',
+      Vizag: 'Visakhapatnam', NTR: 'Vijayawada', 'Vijayawada (Urban)': 'Vijayawada', Hanamkonda: 'Warangal',
+    }
+    for (const [name, city] of Object.entries(areas)) expect(canonicalCity(name)).toBe(city)
+    for (const name of ['Thane', 'Navi Mumbai', 'Howrah', 'Krishna']) expect(canonicalCity(name)).toBe(name)
   })
 
   it('lists about forty major cities, A to Z, with no duplicates', () => {

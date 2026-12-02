@@ -348,3 +348,16 @@ def test_a_pincode_chip_finds_its_listings_whatever_their_city_field_says(
     assert titles(search(buyer, city="Chennai", localities=["Gachibowli|500032"])) == ["Chennai flat"]
     # No city chosen: the pincode alone.
     assert len(titles(search(buyer, localities=["Gachibowli|500032"]))) == 5
+
+
+def test_india_post_district_names_are_found_under_their_city(client: TestClient, database: Session) -> None:
+    seller = owner(client, database)
+    listed(seller, INDIRANAGAR, title="Whitefield flat", city="Bengaluru Urban", address="Whitefield, Bengaluru")
+    listed(seller, MADHAPUR, title="Dwarka flat", city="South West Delhi", state="Delhi",
+           address="Sector 10, Dwarka, New Delhi", pincode="110075")  # fmt: skip
+    listed(seller, MADHAPUR, title="Thane flat", city="Thane", state="Maharashtra",
+           address="Ghodbunder Road, Thane", pincode="400607")  # fmt: skip
+    buyer = owner(client, database, "buyer@example.in", "9876500009")
+    assert titles(search(buyer, city="Bengaluru")) == ["Whitefield flat"]
+    assert titles(search(buyer, city="Delhi", localities=["Dwarka"])) == ["Dwarka flat"]
+    assert titles(search(buyer, city="Mumbai")) == []  # Thane is its own city
