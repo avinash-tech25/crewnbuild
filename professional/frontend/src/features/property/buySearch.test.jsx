@@ -53,7 +53,7 @@ function server(overrides = {}, { listings = [card(1)], total, base = ownerDashb
         { locality: 'Kondapur', city: 'Hyderabad', pincode: '500084', label: 'Kondapur, Hyderabad 500084' },
         { locality: 'Gachibowli', city: 'Hyderabad', pincode: '500032', label: 'Gachibowli, Hyderabad 500032' },
       ]).filter((item) => item.locality.toLowerCase().includes(text))
-      return { data: found }
+      return { data: { suggestions: found, india_post: 'ok' } }
     },
     ...overrides,
   }))
@@ -143,8 +143,9 @@ describe('Buy search', () => {
     const cards = await screen.findByTestId('property-feed-cards', {}, FIND)
     expect(location.current.pathname).toBe('/owner/buy-sell')
     const words = new URLSearchParams(location.current.search)
-    expect([words.get('searched'), words.get('city'), words.getAll('loc')]).toEqual(['1', 'Hyderabad', ['Madhapur']])
-    await waitFor(() => expect(lastSearch(fake).getAll('localities')).toEqual(['Madhapur']))
+    // The chip keeps the place's pincode, in the address and in the search.
+    expect([words.get('searched'), words.get('city'), words.getAll('loc')]).toEqual(['1', 'Hyderabad', ['Madhapur|500081']])
+    await waitFor(() => expect(lastSearch(fake).getAll('localities')).toEqual(['Madhapur|500081']))
     expect(lastSearch(fake).get('city')).toBe('Hyderabad')
     expect(screen.getByRole('heading', { name: '1 property found' })).toBeInTheDocument()
 
@@ -164,7 +165,7 @@ describe('Buy search', () => {
     await waitFor(() => expect(new URLSearchParams(location.current.search).getAll('bhk')).toEqual(['2']))
     act(() => history.back())
     await waitFor(() => expect(new URLSearchParams(location.current.search).getAll('bhk')).toEqual([]))
-    expect(new URLSearchParams(location.current.search).getAll('loc')).toEqual(['Madhapur'])
+    expect(new URLSearchParams(location.current.search).getAll('loc')).toEqual(['Madhapur|500081'])
   })
 
   it('applies the filters and the sort, and Reset clears the filters only', async () => {
@@ -226,6 +227,87 @@ describe('Buy search', () => {
     await user.click(screen.getByRole('button', { name: /Next/ }))
     await waitFor(() => expect(lastSearch(fake).get('page')).toBe('2'))
     expect(await screen.findByText('Page 2 of 2', {}, FIND)).toBeInTheDocument()
+  })
+
+  it('lists the major cities and listing cities once each, the account city first', async () => {
+    installFakeServer(ownerDashboardServer({
+      'GET /property-listings/search': { data: { listings: [], total: 0, cities: ['Bangalore', 'Tirupati', 'Hyderabad', 'Vizag'] } },
+      'GET /property-listings/localities': { data: { india_post: 'ok', suggestions: [{ locality: 'MVP Colony', city: 'Vizag', pincode: '530017', label: 'MVP Colony, Vizag 530017' }] } },
+    }))
+    // OWNER's saved location is Bengaluru.
+    renderApp('/owner/buy-sell', { auth: signedInAs(OWNER) })
+    const select = await screen.findByTestId('buy-city', {}, FIND)
+    await waitFor(() => expect(within(select).getAllByRole('option').map((option) => option.value)).toContain('Tirupati'))
+    const names = within(select).getAllByRole('option').map((option) => option.textContent)
+    expect(names.slice(0, 2)).toEqual(['All cities', 'Bengaluru'])
+    for (const city of ['Hyderabad', 'Mumbai', 'Warangal', 'Karimnagar', 'Visakhapatnam', 'Tirupati']) {
+      expect(names.filter((name) => name === city)).toHaveLength(1)
+    }
+    // The other spellings are not listed again.
+    expect(names).not.toContain('Bangalore')
+    expect(names).not.toContain('Vizag')
+    const rest = names.slice(2)
+    expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })))
+
+    // A place from a listing whose city reads "Vizag" selects Visakhapatnam.
+    const user = userEvent.setup()
+    await user.type(await box(), 'mvp')
+    await user.click(await screen.findByRole('option', { name: /MVP Colony/ }, FIND))
+    expect(select).toHaveValue('Visakhapatnam')
+  })
+
+  it('reads an old spelling in the address as the one city', async () => {
+    server()
+    renderApp('/owner/buy-sell?searched=1&city=Bangalore', { auth: signedInAs(OWNER) })
+    expect(await screen.findByTestId('buy-city', {}, FIND)).toHaveValue('Bengaluru')
+  })
+
+  it('offers India Post places, and says so gently when India Post cannot be reached', async () => {
+    const user = userEvent.setup()
+    let indiaPost = 'ok'
+    const fake = server({
+      'GET /property-listings/localities': () => ({
+        data: {
+          india_post: indiaPost,
+          suggestions: [
+            { locality: 'Madhapur', city: 'Hyderabad', state: 'Telangana', pincode: '500081', label: 'Madhapur, Hyderabad, Telangana 500081', source: 'listing' },
+            ...(indiaPost === 'ok'
+              ? [{ locality: 'Madhura Nagar', city: 'Hyderabad', state: 'Telangana', pincode: '500038', label: 'Madhura Nagar, Hyderabad, Telangana 500038', source: 'india_post' }]
+              : []),
+          ],
+        },
+      }),
+    })
+    renderApp('/owner/buy-sell', { auth: signedInAs(OWNER) })
+    const input = await box()
+    await user.type(input, 'madh')
+    const list = await screen.findByRole('listbox', { name: 'Matching places' }, FIND)
+    expect((await within(list).findAllByRole('option', {}, FIND)).map((option) => option.textContent))
+      .toEqual(['MadhapurMadhapur, Hyderabad, Telangana 500081', 'Madhura NagarMadhura Nagar, Hyderabad, Telangana 500038'])
+    expect(screen.queryByTestId('india-post-note')).not.toBeInTheDocument()
+
+    // An India Post place becomes a chip with its pincode, and Search sends both.
+    await user.click(within(list).getByRole('option', { name: /Madhura Nagar/ }))
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await waitFor(() => expect(lastSearch(fake).getAll('localities')).toEqual(['Madhura Nagar|500038']))
+    expect(new URLSearchParams(location.current.search).getAll('loc')).toEqual(['Madhura Nagar|500038'])
+
+    // India Post down: the listed places still come, with a short note; nothing breaks.
+    indiaPost = 'unavailable'
+    await user.type(await box(), 'madh')
+    expect(await screen.findByTestId('india-post-note', {}, FIND))
+      .toHaveTextContent('Showing places from listed properties only. More places could not be loaded just now.')
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(1)
+  })
+
+  it('reads a chip with a pincode from the address', async () => {
+    const fake = server()
+    renderApp('/owner/buy-sell?searched=1&city=Hyderabad&loc=Kothaguda%7C500084&loc=Madhapur', { auth: signedInAs(OWNER) })
+    await screen.findByTestId('property-feed-cards', {}, FIND)
+    await waitFor(() => expect(lastSearch(fake).getAll('localities')).toEqual(['Kothaguda|500084', 'Madhapur']))
+    const chips = screen.getByRole('list', { name: 'Chosen localities' })
+    expect(within(chips).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Kothaguda', 'Madhapur'])
+    expect(within(chips).getByTitle('Kothaguda 500084')).toBeInTheDocument()
   })
 
   it('is the same screen for a Builder', async () => {

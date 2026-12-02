@@ -1,7 +1,9 @@
 """The Buy search (search_service.py): listings for sale in every locality, never the
 caller's own, never a draft, a rental or an archived one; cards without the street
-address or seller contact; locality suggestions without house numbers; who may call
-it (House Owner and Builder; 401 without a session, 403 for any other role)."""
+address or seller contact; locality suggestions without house numbers, from listings
+and then India Post (always faked here, never called); a city under its other spellings;
+a chip's pincode; who may call it (House Owner and Builder; 401 without a session, 403
+for any other role)."""
 
 from typing import Any
 
@@ -15,6 +17,7 @@ from projects.test_projects import detail
 from sqlalchemy.orm import Session
 from support.test_support import build
 
+from app.integrations.india_post import post_office_search
 from app.modules.identity.models import ROLE_SUPPLIER
 from app.modules.property.search_service import locality_parts
 
@@ -31,6 +34,32 @@ CONTACT_KEYS = {"seller_phone", "seller_email", "address", "seller_id", "seller_
 @pytest.fixture
 def client(make_client: ClientFactory) -> TestClient:
     return build(make_client, FakeEmailSender(), FakeStorage())
+
+
+class FakeIndiaPost:
+    """Stands in for find_post_offices: offices by typed text, or None while `down`."""
+
+    def __init__(self) -> None:
+        self.offices: dict[str, list[dict[str, str]]] = {}
+        self.down = False
+        self.asked: list[str] = []
+
+    def __call__(self, text: str | None) -> list[dict[str, str]] | None:
+        self.asked.append(text or "")
+        if self.down:
+            return None
+        return self.offices.get((text or "").strip().casefold(), [])
+
+
+@pytest.fixture(autouse=True)
+def india_post(monkeypatch: pytest.MonkeyPatch) -> FakeIndiaPost:
+    fake = FakeIndiaPost()
+    monkeypatch.setattr(post_office_search, "find_post_offices", fake)
+    return fake
+
+
+def office(name: str, district: str, state: str, pincode: str, division: str = "") -> dict[str, str]:
+    return {"name": name, "district": district, "division": division, "state": state, "pincode": pincode}
 
 
 def listed(seller: Person, details: dict[str, Any], **changes: Any) -> dict[str, Any]:
@@ -120,13 +149,13 @@ def test_suggestions_name_places_never_a_door(client: TestClient, database: Sess
     def suggest(**params: Any) -> list[dict[str, Any]]:
         answer = buyer.get("/property-listings/localities", params=params)
         assert answer.status_code == 200, answer.text
-        return answer.json()
+        return answer.json()["suggestions"]
 
     assert suggest(q="m") == []  # too short
     madh = suggest(q="madh")
     assert [row["locality"] for row in madh] == ["Madhapur"]  # the rental's Madhavaram is not offered
-    assert madh[0] == {"locality": "Madhapur", "city": "Hyderabad", "pincode": "500081",
-                       "label": "Madhapur, Hyderabad, Telangana 500081"}  # fmt: skip
+    assert madh[0] == {"locality": "Madhapur", "city": "Hyderabad", "state": "Telangana", "pincode": "500081",
+                       "label": "Madhapur, Hyderabad, Telangana 500081", "source": "listing"}  # fmt: skip
     assert suggest(q="madh", city="Bengaluru") == []
     assert [row["locality"] for row in suggest(q="5000")] == ["500081", "500084"]
     assert [row["locality"] for row in suggest(q="hyder")] == ["Hyderabad"]
@@ -140,7 +169,7 @@ def test_suggestions_name_places_never_a_door(client: TestClient, database: Sess
         == 422
     )
     # One's own listings are never suggested either.
-    assert seller.get("/property-listings/localities", params={"q": "madh"}).json() == []
+    assert seller.get("/property-listings/localities", params={"q": "madh"}).json()["suggestions"] == []
 
 
 def test_locality_parts_drop_numbers_and_the_city() -> None:
@@ -192,3 +221,98 @@ def test_filters_and_sort(client: TestClient, database: Session) -> None:
     assert (reversed_range.status_code, detail(reversed_range)) == (
         422, "The minimum price is above the maximum price",
     )  # fmt: skip
+
+
+def test_a_city_is_matched_under_its_other_spellings(client: TestClient, database: Session) -> None:
+    seller = owner(client, database)
+    listed(seller, INDIRANAGAR, city="Bangalore")
+    listed(seller, MADHAPUR, title="Vizag flat", address="MVP Colony, Visakhapatnam", city="Visakhapatnam",
+           state="Andhra Pradesh", pincode="530017")  # fmt: skip
+    buyer = owner(client, database, "buyer@example.in", "9876500009")
+    for spelling in ("Bengaluru", "bangalore", "BENGALURU", " Bengalooru "):
+        assert titles(search(buyer, city=spelling)) == ["Indiranagar house"], spelling
+    assert titles(search(buyer, city="Vizag")) == ["Vizag flat"]
+    assert titles(search(buyer, city="Hyderabad")) == []
+    mvp = buyer.get("/property-listings/localities", params={"q": "mvp", "city": "Vizag"}).json()["suggestions"]
+    assert [(row["locality"], row["city"]) for row in mvp] == [("MVP Colony", "Visakhapatnam")]
+
+
+def test_a_chip_with_a_pincode_finds_the_listings_in_that_pincode(client: TestClient, database: Session) -> None:
+    seller = owner(client, database)
+    listed(seller, KONDAPUR)  # pincode 500084; its address never says Kothaguda
+    listed(seller, MADHAPUR)
+    buyer = owner(client, database, "buyer@example.in", "9876500009")
+    assert titles(search(buyer, localities=["Kothaguda"])) == []
+    found = search(buyer, city="Hyderabad", localities=["Kothaguda|500084"])
+    assert titles(found) == ["3 BHK villa"] and found.json()["listings"][0]["locality"] == "Kothaguda"
+    # By name or by pincode, each chip on its own.
+    assert titles(search(buyer, localities=["Kothaguda|500084", "Madhapur"])) == ["2 BHK flat", "3 BHK villa"]
+    # Something that is not a pincode after the bar is part of the name.
+    assert titles(search(buyer, localities=["Kondapur|abc"])) == []
+    assert search(buyer, localities=["a|500001", "b|500002", "c|500003", "d|500004"]).status_code == 422
+
+
+def test_india_post_adds_places_with_no_listing_yet(
+    client: TestClient, database: Session, india_post: FakeIndiaPost
+) -> None:
+    seller = owner(client, database)
+    listed(seller, MADHAPUR)
+    buyer = owner(client, database, "buyer@example.in", "9876500009")
+    india_post.offices["madh"] = [
+        office("Madhapur", "K.V.Rangareddy", "Telangana", "500081"),  # already offered by a listing
+        office("Madhura Nagar", "Hyderabad", "Telangana", "500038", "Hyderabad City"),
+        office("Madhavaram", "Tiruvallur", "Tamil Nadu", "600060"),  # another state
+        office("Madhapur 2", "Hyderabad", "Telangana", "500081"),  # a number in the name
+    ]
+
+    def suggest(**params: Any) -> dict[str, Any]:
+        answer = buyer.get("/property-listings/localities", params=params)
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    found = suggest(q="madh", city="Hyderabad")
+    assert found["india_post"] == "ok"
+    assert [(row["locality"], row["source"]) for row in found["suggestions"]] == [
+        ("Madhapur", "listing"), ("Madhura Nagar", "india_post"),
+    ]  # fmt: skip
+    assert found["suggestions"][1] == {
+        "locality": "Madhura Nagar", "city": "Hyderabad", "state": "Telangana", "pincode": "500038",
+        "label": "Madhura Nagar, Hyderabad, Telangana 500038", "source": "india_post",
+    }  # fmt: skip
+    # No city chosen: every state, still once each and never with a number.
+    assert [row["locality"] for row in suggest(q="madh")["suggestions"]] == ["Madhapur", "Madhavaram", "Madhura Nagar"]
+
+    # A city with no listings at all still gets places, in its own districts when any match.
+    india_post.offices["hanam"] = [
+        office("Hanamkonda", "Hanumakonda", "Telangana", "506001"),
+        office("Hanamsagar", "Koppal", "Karnataka", "583281"),
+        office("Hanamapur", "Nirmal", "Telangana", "504106"),
+    ]
+    assert [row["locality"] for row in suggest(q="hanam", city="Warangal")["suggestions"]] == ["Hanamkonda"]
+    # A city the table does not know takes its state from its listings.
+    listed(seller, MADHAPUR, title="Tirupati house", address="Tiruchanur Road, Tirupati", city="Tirupati",
+           state="Andhra Pradesh", pincode="517501")  # fmt: skip
+    india_post.offices["tiru"] = [
+        office("Tirumala", "Tirupati", "Andhra Pradesh", "517504"),
+        office("Tiruvottiyur", "Tiruvallur", "Tamil Nadu", "600019"),
+    ]
+    assert [row["locality"] for row in suggest(q="tiru", city="Tirupati")["suggestions"]] == [
+        "Tiruchanur Road", "Tirupati", "Tirumala",  # the listing places, then India Post
+    ]  # fmt: skip
+
+
+def test_suggestions_still_come_when_india_post_is_down(
+    client: TestClient, database: Session, india_post: FakeIndiaPost
+) -> None:
+    seller = owner(client, database)
+    listed(seller, MADHAPUR)
+    buyer = owner(client, database, "buyer@example.in", "9876500009")
+    india_post.down = True
+    answer = buyer.get("/property-listings/localities", params={"q": "madh", "city": "Hyderabad"})
+    assert answer.status_code == 200
+    assert answer.json()["india_post"] == "unavailable"
+    assert [row["locality"] for row in answer.json()["suggestions"]] == ["Madhapur"]
+    # Too short to ask anyone.
+    assert buyer.get("/property-listings/localities", params={"q": "m"}).json() == {
+        "suggestions": [], "india_post": "skipped",
+    }  # fmt: skip

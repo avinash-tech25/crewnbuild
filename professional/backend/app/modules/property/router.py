@@ -144,9 +144,10 @@ def suggest_property_localities(
     city: str | None = Query(default=None, max_length=120),
     principal: Principal = Depends(buy_search_roles),
     service: PropertySearchService = Depends(get_property_search_service),
-) -> list[dict[str, Any]]:
-    """Localities, pincodes and cities of listings for sale that match what the buyer
-    is typing (never a house, flat or plot number)."""
+) -> dict[str, Any]:
+    """Places matching what the buyer is typing: those named by listings for sale
+    first, then India Post post offices in the chosen city's state (never a house, flat
+    or plot number). India Post being slow or down leaves the listing places."""
     return service.localities(city=city, text=q, user=principal.user)
 
 

@@ -20,6 +20,7 @@ import { DisclaimerNote } from '../../../shared/ui/DisclaimerNote.jsx'
 import EmptyState from '../../../shared/dashboard/EmptyState.jsx'
 import { searchPropertyListings } from '../propertyApi.js'
 import useBuySearchState, { SORTS, toApiFilters } from '../useBuySearchState.js'
+import { profileCity } from '../indianCities.js'
 import LocalitySearchBar from './LocalitySearchBar.jsx'
 import BuyFilterPanel from './BuyFilterPanel.jsx'
 import BuyListingCard from './BuyListingCard.jsx'
@@ -71,7 +72,13 @@ export default function BuySearchPanel({ onOpenListing }) {
 
   return (
     <div className="space-y-4" data-testid="buy-search">
-      <LocalitySearchBar cities={cities} city={search.city} localities={search.localities} onSearch={runSearch} />
+      <LocalitySearchBar
+        cities={cities}
+        ownCity={profileCity(account, cities)}
+        city={search.city}
+        localities={search.localities}
+        onSearch={runSearch}
+      />
 
       {!search.searched ? (
         <EmptyState icon={MapPinned} title={t('property.buy.startTitle')} message={t('property.buy.startMessage')} />

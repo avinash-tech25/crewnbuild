@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, Select, and_, asc, desc, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.modules.property.city_names import city_spellings
 from app.modules.property.models import LISTING_TYPE_SALE, PROPERTY_PUBLIC_STATUSES, PropertyListing
 
 # A query over listings (its row type is left open: the count and column reads reshape it).
@@ -39,21 +40,26 @@ class PropertySearchRepository:
 
     @staticmethod
     def in_city(statement: ListingQuery, city: str | None) -> ListingQuery:
-        if city:
-            statement = statement.where(normalised(PropertyListing.city) == city.lower())
+        """The city under any of its usual spellings (Bangalore is Bengaluru)."""
+        spellings = city_spellings(city)
+        if spellings:
+            statement = statement.where(normalised(PropertyListing.city).in_(spellings))
         return statement
 
     @staticmethod
-    def matching_any(statement: ListingQuery, localities: Sequence[str]) -> ListingQuery:
-        """At least one locality appears in the address or city, or is the pincode."""
+    def matching_any(statement: ListingQuery, localities: Sequence[tuple[str, str | None]]) -> ListingQuery:
+        """At least one locality (name, pincode) matches: its name appears in the address
+        or city, or is the pincode, or its own pincode is the listing's."""
         if not localities:
             return statement
         clauses: list[ColumnElement[bool]] = []
-        for locality in localities:
-            pattern = like_pattern(locality)
+        for name, pincode in localities:
+            pattern = like_pattern(name)
             clauses.append(PropertyListing.address.ilike(pattern, escape="\\"))
             clauses.append(PropertyListing.city.ilike(pattern, escape="\\"))
-            clauses.append(func.trim(PropertyListing.pincode) == locality)
+            clauses.append(func.trim(PropertyListing.pincode) == name)
+            if pincode:
+                clauses.append(func.trim(PropertyListing.pincode) == pincode)
         return statement.where(or_(*clauses))
 
     @staticmethod
@@ -88,6 +94,19 @@ class PropertySearchRepository:
         if facing:
             statement = statement.where(PropertyListing.facing == facing)
         return statement
+
+    def state_of_city(self, viewer_id: uuid.UUID, city: str) -> str:
+        """The state most listings for sale in this city name, for a city the city
+        table does not know ("" when none)."""
+        statement = (
+            self.in_city(self.for_sale_to(viewer_id), city)
+            .where(PropertyListing.state.is_not(None))
+            .with_only_columns(PropertyListing.state)
+            .group_by(PropertyListing.state)
+            .order_by(desc(func.count()), PropertyListing.state)
+            .limit(1)
+        )
+        return (self.database.scalar(statement) or "").strip()
 
     def cities(self, viewer_id: uuid.UUID) -> list[str]:
         statement = self.for_sale_to(viewer_id).with_only_columns(PropertyListing.city).distinct()

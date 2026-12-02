@@ -2,8 +2,10 @@
  * The Buy search bar: a city, up to three localities as removable chips, and Search.
  *
  * The locality box is a WAI-ARIA combobox. While the buyer types (two characters or
- * more, after a short pause) it asks /property-listings/localities for matching places
- * from the listings for sale, and lists them below the box: Arrow keys move, Enter or a
+ * more, after a short pause) it asks /property-listings/localities for matching places:
+ * those named by listings for sale first, then India Post post offices (asked by the
+ * server). When India Post is slow or down a short note says only listed places are
+ * shown. The places are listed below the box: Arrow keys move, Enter or a
  * click adds the place as a chip, Escape closes the list, Backspace on an empty box
  * removes the last chip. Only the newest answer is shown, so a slow older one never
  * replaces it. At three chips the box is closed to more and says so.
@@ -15,29 +17,38 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, Loader2, MapPin, Search, X } from 'lucide-react'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { suggestPropertyLocalities } from '../propertyApi.js'
-import { MAX_LOCALITIES } from '../useBuySearchState.js'
+import { MAX_LOCALITIES, sameLocality } from '../useBuySearchState.js'
+import { canonicalCity, cityChoices as buildCityChoices } from '../indianCities.js'
 
 const FIELD = 'h-11 w-full rounded-xl border border-oc-line bg-white text-sm text-oc-ink outline-none transition placeholder:text-oc-faint focus:border-ocbrand-400 focus:ring-2 focus:ring-ocbrand-100 disabled:cursor-not-allowed disabled:bg-oc-sunken'
 const SUGGEST_DELAY_MS = 250
 const MIN_TYPED = 2
 
-export default function LocalitySearchBar({ cities = [], city: savedCity = '', localities: savedLocalities = [], onSearch }) {
+/** A suggestion as a chip: its place name and (when it has one) its pincode. */
+const asLocality = (suggestion) => ({
+  name: String(suggestion?.locality || '').replace(/\s+/g, ' ').trim().slice(0, 80),
+  pincode: /^\d{6}$/.test(String(suggestion?.pincode || '')) ? String(suggestion.pincode) : '',
+})
+
+export default function LocalitySearchBar({ cities = [], ownCity = '', city: savedCity = '', localities: savedLocalities = [], onSearch }) {
   const { t, td } = useLanguage()
   const listId = useId()
   const inputRef = useRef(null)
-  const [city, setCity] = useState(savedCity)
+  // Always one name per city ('Bangalore' in an old address reads as Bengaluru).
+  const [city, setCity] = useState(canonicalCity(savedCity))
   const [chips, setChips] = useState(savedLocalities)
   const [text, setText] = useState('')
   const [suggestions, setSuggestions] = useState([])
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const [loading, setLoading] = useState(false)
+  const [indiaPostDown, setIndiaPostDown] = useState(false)
   const requestRef = useRef(0)
 
   // Back / Forward changes the saved search: the draft follows it.
-  const savedKey = `${savedCity}|${savedLocalities.join('|')}`
+  const savedKey = `${savedCity}|${savedLocalities.map((item) => `${item.name}~${item.pincode}`).join('|')}`
   useEffect(() => {
-    setCity(savedCity)
+    setCity(canonicalCity(savedCity))
     setChips(savedLocalities)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedKey])
@@ -58,11 +69,12 @@ export default function LocalitySearchBar({ cities = [], city: savedCity = '', l
       try {
         const found = await suggestPropertyLocalities(typed, city)
         if (requestId !== requestRef.current) return
-        const chosen = new Set(chips.map((chip) => chip.toLowerCase()))
-        setSuggestions((Array.isArray(found) ? found : []).filter((item) => !chosen.has(String(item.locality).toLowerCase())))
+        const places = Array.isArray(found?.suggestions) ? found.suggestions : []
+        setSuggestions(places.filter((item) => !chips.some((chip) => sameLocality(chip, asLocality(item)))))
+        setIndiaPostDown(found?.india_post === 'unavailable')
         setActive(-1)
       } catch {
-        if (requestId === requestRef.current) setSuggestions([])
+        if (requestId === requestRef.current) { setSuggestions([]); setIndiaPostDown(false) }
       } finally {
         if (requestId === requestRef.current) setLoading(false)
       }
@@ -73,11 +85,12 @@ export default function LocalitySearchBar({ cities = [], city: savedCity = '', l
   const showList = open && !full && typed.length >= MIN_TYPED
 
   const addChip = (suggestion) => {
-    const locality = String(suggestion.locality || '').trim()
-    if (!locality || full) return
-    if (!chips.some((chip) => chip.toLowerCase() === locality.toLowerCase())) setChips([...chips, locality])
+    const locality = asLocality(suggestion)
+    if (!locality.name || full) return
+    // The chip keeps the place's pincode, so listings in that pincode are found too.
+    if (!chips.some((chip) => sameLocality(chip, locality))) setChips([...chips, locality])
     // A place picked with no city chosen yet brings its city along.
-    if (!city && suggestion.city) setCity(suggestion.city)
+    if (!city && suggestion.city) setCity(canonicalCity(suggestion.city))
     setText('')
     setSuggestions([])
     setActive(-1)
@@ -86,7 +99,7 @@ export default function LocalitySearchBar({ cities = [], city: savedCity = '', l
   }
 
   const removeChip = (locality) => {
-    setChips(chips.filter((chip) => chip !== locality))
+    setChips(chips.filter((chip) => !sameLocality(chip, locality)))
     inputRef.current?.focus()
   }
 
@@ -119,7 +132,9 @@ export default function LocalitySearchBar({ cities = [], city: savedCity = '', l
     onSearch(city, chips)
   }
 
-  const cityChoices = city && !cities.some((item) => item.toLowerCase() === city.toLowerCase()) ? [city, ...cities] : cities
+  // The major cities and every listing city, one name each, A to Z, the account's own first;
+  // a city in the address that is in neither still shows.
+  const cityChoices = buildCityChoices(city ? [...cities, city] : cities, ownCity)
   const optionId = (index) => `${listId}-option-${index}`
 
   return (
@@ -150,12 +165,15 @@ export default function LocalitySearchBar({ cities = [], city: savedCity = '', l
             <Search className="ms-1 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
             <ul className="contents" aria-label={t('property.buy.chosenLocalities')}>
               {chips.map((chip) => (
-                <li key={chip} className="inline-flex max-w-full items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 py-0.5 ps-2.5 pe-1 text-xs font-bold text-emerald-800">
-                  <span className="truncate" title={chip}>{td(chip)}</span>
+                <li
+                  key={`${chip.name}|${chip.pincode}`}
+                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 py-0.5 ps-2.5 pe-1 text-xs font-bold text-emerald-800"
+                >
+                  <span className="truncate" title={chip.pincode ? `${chip.name} ${chip.pincode}` : chip.name}>{td(chip.name)}</span>
                   <button
                     type="button"
                     onClick={() => removeChip(chip)}
-                    aria-label={t('property.buy.removeLocality', { name: chip })}
+                    aria-label={t('property.buy.removeLocality', { name: chip.name })}
                     className="grid h-5 w-5 place-items-center rounded-full text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oc-green"
                   >
                     <X className="h-3 w-3" aria-hidden="true" />
@@ -199,7 +217,7 @@ export default function LocalitySearchBar({ cities = [], city: savedCity = '', l
                 </li>
               ) : suggestions.map((suggestion, index) => (
                 <li
-                  key={`${suggestion.locality}|${suggestion.city || ''}`}
+                  key={`${suggestion.locality}|${suggestion.pincode || ''}|${suggestion.city || ''}`}
                   id={optionId(index)}
                   role="option"
                   aria-selected={index === active}
@@ -215,6 +233,11 @@ export default function LocalitySearchBar({ cities = [], city: savedCity = '', l
                   </span>
                 </li>
               ))}
+              {indiaPostDown && !loading && (
+                <li role="presentation" className="border-t border-oc-line px-3 py-2 text-[11px] text-oc-muted" data-testid="india-post-note">
+                  {t('property.buy.indiaPostDown')}
+                </li>
+              )}
             </ul>
           )}
         </div>

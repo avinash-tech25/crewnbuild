@@ -5,11 +5,14 @@ import useSearchParamsLatest from '../../shared/hooks/useSearchParamsLatest.js'
  * The Buy search, kept in the address so Back / Forward, a refresh and a bookmark all
  * return to the same search:
  *
- *   ?tab=buy&searched=1&city=Hyderabad&loc=Madhapur&loc=Kondapur&bhk=2&bhk=4%2B
+ *   ?tab=buy&searched=1&city=Hyderabad&loc=Madhapur%7C500081&loc=Kondapur&bhk=2&bhk=4%2B
  *     &min=3000000&max=9000000&type=APARTMENT&furnishing=...&facing=...&sort=price_asc&page=2
  *
- * Only place names and fixed choices go in it: never a name, a phone number or an id of
- * a person. Values outside the fixed choices are read as "not chosen".
+ * Only place names, pincodes and fixed choices go in it: never a name, a phone number or
+ * an id of a person. Values outside the fixed choices are read as "not chosen".
+ *
+ * A locality is `{ name, pincode }`; in the address and to the API it reads
+ * "Madhapur|500081" (or just "Madhapur" when it came without a pincode).
  */
 export const MAX_LOCALITIES = 3
 export const BHK_CHOICES = ['1', '2', '3', '4', '4+']
@@ -22,13 +25,27 @@ export const FACING_TYPES = ['EAST', 'WEST', 'NORTH', 'SOUTH', 'NORTH_EAST', 'NO
 const FILTER_WORDS = ['bhk', 'min', 'max', 'type', 'furnishing', 'facing']
 
 const oneOf = (value, allowed) => (allowed.includes(value) ? value : '')
+
+/** "Madhapur|500081" -> { name: 'Madhapur', pincode: '500081' }; no pincode -> pincode ''. */
+export function parseLocality(raw) {
+  const text = String(raw || '')
+  const bar = text.lastIndexOf('|')
+  const code = bar >= 0 ? text.slice(bar + 1).trim() : ''
+  const named = bar >= 0 && /^\d{6}$/.test(code)
+  const name = (named ? text.slice(0, bar) : text).replace(/\s+/g, ' ').trim().slice(0, 80)
+  return name ? { name, pincode: named ? code : '' } : null
+}
+
+export const localityText = (locality) => (locality.pincode ? `${locality.name}|${locality.pincode}` : locality.name)
+export const sameLocality = (first, second) =>
+  first.name.toLowerCase() === second.name.toLowerCase() && (first.pincode || '') === (second.pincode || '')
 const amount = (value) => (/^\d{1,12}$/.test(value || '') ? value : '')
 
 export function readBuySearch(params) {
   const localities = []
   for (const raw of params.getAll('loc')) {
-    const value = raw.trim().slice(0, 80)
-    if (value && !localities.some((item) => item.toLowerCase() === value.toLowerCase())) localities.push(value)
+    const locality = parseLocality(raw)
+    if (locality && !localities.some((item) => sameLocality(item, locality))) localities.push(locality)
   }
   const page = Number.parseInt(params.get('page') || '1', 10)
   return {
@@ -50,7 +67,7 @@ export function readBuySearch(params) {
 export function toApiFilters(search) {
   return {
     city: search.city,
-    localities: search.localities,
+    localities: search.localities.map(localityText),
     bhk: search.bhk,
     min_price: search.minPrice,
     max_price: search.maxPrice,
@@ -77,6 +94,7 @@ function write(params, changes) {
       if (item === undefined || item === null || item === '' || item === false) continue
       if (word === 'sort' && item === 'newest') continue
       if (word === 'page' && Number(item) <= 1) continue
+      if (word === 'loc' && typeof item === 'object') { params.append(word, localityText(item)); continue }
       params.append(word, item === true ? '1' : String(item))
     }
   }

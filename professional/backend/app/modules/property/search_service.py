@@ -1,12 +1,18 @@
 """The Buy search: published listings for sale in any locality, never the caller's own.
 
     search(...)        a page of listing cards in one city and up to three localities
-    localities(...)    suggestions while the buyer types, taken from those same listings
+    localities(...)    suggestions while the buyer types: places named by those listings
+                       first, then India Post post offices in the chosen city's state
+
+A city is matched under its usual spellings (city_names.py: Bangalore is Bengaluru). A
+chosen locality may carry its pincode ("Madhapur|500081"); a listing matches it when its
+pincode is that pincode or the name appears in its address or city.
 
 A card carries what the Buy tab shows and nothing more: no street address, no seller
 phone or e-mail. A suggestion is locality-level only: the address parts that hold a
 digit (house, flat or plot numbers) are never suggested, so typing cannot reveal a
-seller's street address.
+seller's street address; India Post names with a digit are left out too. When India Post
+is slow or down the listing suggestions are still returned (`india_post: "unavailable"`).
 """
 
 import re
@@ -15,13 +21,17 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.integrations.india_post import post_office_search
 from app.modules.identity.models import User
+from app.modules.property.city_names import canonical_city, city_districts, city_key, city_state
 from app.modules.property.models import BUY_REFERENCE_PREFIX, PropertyListing
 from app.modules.property.search_repository import PropertySearchRepository
 
 MAX_LOCALITIES = 3
 PAGE_SIZE = 24
 MAX_SUGGESTIONS = 8
+# Listing places first (up to MAX_SUGGESTIONS), then India Post up to this many in all.
+MAX_ALL_SUGGESTIONS = 10
 SUGGESTION_SCAN = 200
 MIN_QUERY_LENGTH = 2
 LOCALITY_MAX_LENGTH = 80
@@ -35,6 +45,10 @@ BAD_PRICE_RANGE = "The minimum price is above the maximum price"
 ADDRESS_SPLIT = re.compile(r"[,\n;]+")
 HAS_DIGIT = re.compile(r"\d")
 WHITESPACE = re.compile(r"\s+")
+PINCODE = re.compile(r"\d{6}")
+
+# A chosen locality: its name, and its pincode when the suggestion had one.
+Locality = tuple[str, str | None]
 
 
 def clean_text(value: str | None) -> str:
@@ -60,28 +74,39 @@ def place_label(*parts: str | None) -> str:
     return ", ".join(clean_text(part) for part in parts if clean_text(part))
 
 
-def clean_localities(localities: list[str] | None) -> list[str]:
-    cleaned: list[str] = []
+def parse_locality(raw: str | None) -> Locality | None:
+    """ "Madhapur|500081" -> ("Madhapur", "500081"); "Madhapur" -> ("Madhapur", None)."""
+    text = raw or ""
+    name, separator, code = text.rpartition("|")
+    if not separator or not PINCODE.fullmatch(code.strip()):
+        name, code = text, ""
+    cleaned = clean_text(name)[:LOCALITY_MAX_LENGTH]
+    return (cleaned, code.strip() or None) if cleaned else None
+
+
+def clean_localities(localities: list[str] | None) -> list[Locality]:
+    cleaned: list[Locality] = []
     for raw in localities or []:
-        locality = clean_text(raw)[:LOCALITY_MAX_LENGTH]
-        if locality and locality.casefold() not in (existing.casefold() for existing in cleaned):
+        locality = parse_locality(raw)
+        if locality and (locality[0].casefold(), locality[1]) not in {(n.casefold(), p) for n, p in cleaned}:
             cleaned.append(locality)
     if len(cleaned) > MAX_LOCALITIES:
         raise HTTPException(status_code=422, detail=TOO_MANY_LOCALITIES)
     return cleaned
 
 
-def matched_locality(listing: PropertyListing, localities: list[str]) -> str | None:
+def matched_locality(listing: PropertyListing, localities: list[Locality]) -> str | None:
     """The chip the listing matched, else the first place its address names."""
     address = (listing.address or "").casefold()
-    for locality in localities:
-        if locality.casefold() in address or locality == (listing.pincode or "").strip():
-            return locality
+    listing_pincode = (listing.pincode or "").strip()
+    for name, pincode in localities:
+        if name.casefold() in address or name == listing_pincode or (pincode and pincode == listing_pincode):
+            return name
     parts = locality_parts(listing.address, listing.city, listing.state)
     return parts[0] if parts else None
 
 
-def search_card(listing: PropertyListing, localities: list[str]) -> dict[str, Any]:
+def search_card(listing: PropertyListing, localities: list[Locality]) -> dict[str, Any]:
     """One listing as a Buy card: no address, no seller contact, no seller id."""
     images = sorted(listing.images, key=lambda item: (item.sort_order, item.created_at, item.id))
     return {
@@ -136,6 +161,47 @@ def bedroom_choices(bhk: tuple[str, ...]) -> tuple[list[int], int | None]:
     return sorted(exact), above
 
 
+def post_office_suggestions(
+    offices: list[dict[str, str]], city: str, state: str, taken: set[str]
+) -> list[tuple[bool, dict[str, Any]]]:
+    """India Post offices as suggestions: in the city's state (when known), and in the
+    city's own districts when any of them are; never a name with a digit, never one a
+    listing already offered."""
+    if state:
+        offices = [office for office in offices if city_key(office["state"]) == city_key(state)]
+    districts = city_districts(city)
+    if districts:
+        own = canonical_city(city).casefold()
+        in_city = [
+            office
+            for office in offices
+            if city_key(office["district"]) in districts or own in city_key(office["division"])
+        ]
+        if in_city:
+            offices = in_city
+    suggestions: list[tuple[bool, dict[str, Any]]] = []
+    for office in offices:
+        name = clean_text(office["name"])
+        if not name or HAS_DIGIT.search(name) or name.casefold() in taken:
+            continue
+        taken.add(name.casefold())
+        place_city = canonical_city(city) or office["district"]
+        suggestions.append(
+            (
+                False,
+                {
+                    "locality": name,
+                    "city": place_city or None,
+                    "state": office["state"],
+                    "pincode": office["pincode"],
+                    "label": f"{place_label(name, office['district'], office['state'])} {office['pincode']}".strip(),
+                    "source": "india_post",
+                },
+            )
+        )
+    return suggestions
+
+
 class PropertySearchService:
     def __init__(self, repository: PropertySearchRepository) -> None:
         self.repository = repository
@@ -180,33 +246,52 @@ class PropertySearchService:
             "cities": sorted(cities.values(), key=str.casefold),
         }
 
-    def localities(self, city: str | None, text: str | None, user: User) -> list[dict[str, Any]]:
+    def localities(self, city: str | None, text: str | None, user: User) -> dict[str, Any]:
+        """{"suggestions": [...], "india_post": "ok" | "unavailable" | "skipped"}: places
+        named by listings for sale first, then India Post post offices."""
         typed = clean_text(text)
         if len(typed) < MIN_QUERY_LENGTH:
-            return []
+            return {"suggestions": [], "india_post": "skipped"}
         wanted = typed.casefold()
+        chosen_city = clean_text(city)
         found: dict[tuple[str, str], tuple[bool, dict[str, Any]]] = {}
 
-        def offer(locality: str, listing_city: str | None, label: str, pincode: str | None) -> None:
-            key = (locality.casefold(), clean_text(listing_city).casefold())
+        def offer(locality: str, listing_city: str | None, state: str | None, label: str, pincode: str | None) -> None:
+            key = (locality.casefold(), canonical_city(listing_city).casefold())
             if key not in found:
                 suggestion = {
                     "locality": locality,
-                    "city": clean_text(listing_city) or None,
+                    "city": canonical_city(listing_city) or None,
+                    "state": clean_text(state) or None,
                     "pincode": pincode,
                     "label": label,
+                    "source": "listing",
                 }
                 found[key] = (locality.casefold().startswith(wanted), suggestion)
 
-        rows = self.repository.places_matching(user.id, clean_text(city), typed, SUGGESTION_SCAN)
+        rows = self.repository.places_matching(user.id, chosen_city, typed, SUGGESTION_SCAN)
         for address, listing_city, state, pincode in rows:
             code = clean_text(pincode)
             for part in locality_parts(address, listing_city, state):
                 if wanted in part.casefold():
-                    offer(part, listing_city, f"{place_label(part, listing_city, state)} {code}".strip(), code or None)
+                    label = f"{place_label(part, listing_city, state)} {code}".strip()
+                    offer(part, listing_city, state, label, code or None)
             if code and wanted in code.casefold():
-                offer(code, listing_city, place_label(code, listing_city, state), code)
+                offer(code, listing_city, state, place_label(code, listing_city, state), code)
             if listing_city and wanted in clean_text(listing_city).casefold():
-                offer(clean_text(listing_city), listing_city, place_label(listing_city, state), None)
+                offer(clean_text(listing_city), listing_city, state, place_label(listing_city, state), None)
         ranked = sorted(found.values(), key=lambda item: (not item[0], item[1]["label"].casefold()))
-        return [suggestion for _starts, suggestion in ranked[:MAX_SUGGESTIONS]]
+        suggestions = [suggestion for _starts, suggestion in ranked[:MAX_SUGGESTIONS]]
+
+        offices = post_office_search.find_post_offices(typed)
+        if offices is None:
+            return {"suggestions": suggestions, "india_post": "unavailable"}
+        state = city_state(chosen_city) or (self.repository.state_of_city(user.id, chosen_city) if chosen_city else "")
+        taken = {suggestion["locality"].casefold() for suggestion in suggestions}
+        extra = post_office_suggestions(offices, chosen_city, state, taken)
+        extra.sort(
+            key=lambda item: (not item[1]["locality"].casefold().startswith(wanted), item[1]["label"].casefold())
+        )
+        room = max(0, MAX_ALL_SUGGESTIONS - len(suggestions))
+        suggestions.extend(suggestion for _starts, suggestion in extra[:room])
+        return {"suggestions": suggestions, "india_post": "ok"}

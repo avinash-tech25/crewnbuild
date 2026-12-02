@@ -96,7 +96,10 @@ export const fetchPropertyListingRequests = (listingId) => runQuery(endpoints.li
  * `{ city, localities: [], bhk: [], min_price, max_price, property_type, furnishing, facing, sort, page }`
  */
 export const searchPropertyListings = (filters = {}) => runQuery(endpoints.propertySearch, filters)
-/** Locality suggestions while the buyer types (at least two characters). */
+/**
+ * Locality suggestions while the buyer types (at least two characters):
+ * `{ suggestions: [{ locality, city, state, pincode, label, source }], india_post: 'ok' | 'unavailable' | 'skipped' }`.
+ */
 export const suggestPropertyLocalities = (text, city = '') => runQuery(endpoints.propertyLocalities, { text, city })
 /**
  * The seller's phone, once the buyer confirms the mobile number on their own account.
