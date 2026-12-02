@@ -63,6 +63,28 @@ const QUICK_TONES = {
   },
 }
 
+// The House Owner's full-size service cards, in the reference design's colours:
+// green, orange, blue, purple, each with a solid arrow chip. The compact cards (the
+// Site Engineer dashboard) keep QUICK_TONES above.
+const OWNER_QUICK_TONES = {
+  construction: {
+    card: 'bg-emerald-50 border-emerald-200 hover:border-emerald-300 dark:bg-emerald-950/60 dark:border-emerald-900',
+    chip: 'bg-emerald-500 text-white ring-emerald-500 group-hover:bg-emerald-600',
+  },
+  buySell: {
+    card: 'bg-orange-50 border-orange-200 hover:border-orange-300 dark:bg-orange-950/60 dark:border-orange-900',
+    chip: 'bg-orange-500 text-white ring-orange-500 group-hover:bg-orange-600',
+  },
+  technician: {
+    card: 'bg-sky-50 border-sky-200 hover:border-sky-300 dark:bg-sky-950/60 dark:border-sky-900',
+    chip: 'bg-blue-500 text-white ring-blue-500 group-hover:bg-blue-600',
+  },
+  order: {
+    card: 'bg-violet-50 border-violet-200 hover:border-violet-300 dark:bg-violet-950/60 dark:border-violet-900',
+    chip: 'bg-violet-500 text-white ring-violet-500 group-hover:bg-violet-600',
+  },
+}
+
 // Each Quick Action's picture (public/landing/owner-quick/, credits in its
 // CREDITS.json). Every picture is a cut-out, so it is contained on the card's
 // white rather than cropped to fill the frame. suppliers.png, site-monitor.png
@@ -85,7 +107,8 @@ const QUICK_VISUALS = {
 export function QuickActionCard({ action, compact = false }) {
   const [imageFailed, setImageFailed] = useState(false)
   // `tone` (optional) borrows another card's colour; the House Owner's four use their own.
-  const tone = QUICK_TONES[action.tone] || QUICK_TONES[action.id] || QUICK_TONES.construction
+  const tones = compact ? QUICK_TONES : OWNER_QUICK_TONES
+  const tone = tones[action.tone] || tones[action.id] || tones.construction
   const visual = QUICK_VISUALS[action.id]
   const showImage = visual?.image && !imageFailed
   return (
@@ -94,10 +117,10 @@ export function QuickActionCard({ action, compact = false }) {
       data-testid={`owner-quick-${action.id}`}
       onClick={action.onClick}
       disabled={action.disabled}
-      className={`group flex min-w-0 flex-col border text-left ${compact ? 'rounded-xl px-2 py-1.5' : 'rounded-2xl p-3'} shadow-[0_14px_40px_-30px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-26px_rgba(15,23,42,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ocaccent-300 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 ${tone.card}`}
+      className={`group flex min-w-0 flex-col border text-left ${compact ? 'rounded-xl px-2 py-1.5' : 'rounded-xl px-2.5 py-2'} shadow-[0_14px_40px_-30px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-26px_rgba(15,23,42,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ocaccent-300 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 ${tone.card}`}
     >
-      <span className={`flex w-full min-w-0 items-center ${compact ? 'gap-2.5' : 'gap-3'}`}>
-        <span className={`shrink-0 overflow-hidden ${compact ? 'h-11 w-14 rounded-lg' : 'h-24 w-28 rounded-xl'}`}>
+      <span className={`flex w-full min-w-0 items-center ${compact ? 'gap-2.5' : 'gap-2.5'}`}>
+        <span className={`shrink-0 overflow-hidden ${compact ? 'h-11 w-14 rounded-lg' : 'h-14 w-16 rounded-lg'}`}>
           {showImage ? (
             <img
               src={visual.image}
@@ -110,15 +133,15 @@ export function QuickActionCard({ action, compact = false }) {
             />
           ) : (
             <span className={`grid h-full w-full place-items-center ring-1 ${tone.chip}`}>
-              <action.icon aria-hidden="true" className={compact ? 'h-5 w-5' : 'h-8 w-8'} strokeWidth={1.75} />
+              <action.icon aria-hidden="true" className={compact ? 'h-5 w-5' : 'h-6 w-6'} strokeWidth={1.75} />
             </span>
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`font-display font-extrabold leading-tight text-oc-ink ${compact ? 'truncate text-[13px]' : 'text-[15px]'}`}>{action.label}</span>
-          <span className={`text-oc-muted ${compact ? 'mt-0.5 truncate text-[11px]' : 'mt-1 text-xs leading-snug'}`}>{action.hint}</span>
-          <span className={`grid place-items-center rounded-full ring-1 transition ${compact ? 'mt-1 h-5 w-5' : 'mt-2 h-8 w-8'} ${tone.chip}`} aria-hidden="true">
-            <ArrowRight className={`${compact ? 'h-3 w-3' : 'h-4 w-4'} transition group-hover:translate-x-0.5 rtl:-scale-x-100`} strokeWidth={2.25} />
+          <span className={`font-display font-extrabold leading-tight text-oc-ink ${compact ? 'truncate text-[13px]' : 'text-[13px]'}`}>{action.label}</span>
+          <span className={`text-oc-muted ${compact ? 'mt-0.5 truncate text-[11px]' : 'mt-0.5 text-[11px] leading-snug'}`}>{action.hint}</span>
+          <span className={`grid place-items-center rounded-full ring-1 transition ${compact ? 'mt-1 h-5 w-5' : 'mt-1.5 h-6 w-6'} ${tone.chip}`} aria-hidden="true">
+            <ArrowRight className={`${compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} transition group-hover:translate-x-0.5 rtl:-scale-x-100`} strokeWidth={2.25} />
           </span>
         </span>
       </span>
@@ -208,8 +231,9 @@ export default function OwnerOverviewSection({
           the dashboard. One across on a phone, two on a tablet, four from `xl`. */}
       {quickActions.length > 0 && (
         <section aria-labelledby="owner-quick-actions">
-          <p id="owner-quick-actions" className="mb-2 text-xs font-extrabold uppercase tracking-wide text-oc-muted">
+          <p id="owner-quick-actions" className="mb-2 flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-wide text-oc-ink sm:text-[13px]">
             {t('owner.quick.title')}
+            <span aria-hidden="true" className="h-[3px] w-7 rounded-full bg-oc-green" />
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
             {quickActions.map((action) => (

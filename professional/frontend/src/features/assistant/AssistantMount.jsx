@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useLocation } from 'react-router-dom'
+import { X } from 'lucide-react'
 import { useLanguage } from '../../i18n/LanguageContext.jsx'
 import { Helmet } from './Helmet.jsx'
 
@@ -23,6 +24,17 @@ const HIDDEN_PREFIXES = [
   '/supplier-category', '/engineer-category',
 ] // prettier-ignore
 const BUBBLE_SPACE = '96px' // the 60px bubble, its 28px margin and a little air
+// The small invitation above the bubble: shown shortly after a page opens, until it is
+// closed or the chat is opened, and then not again in this browser tab.
+const INVITE_DELAY_MS = 1500
+const INVITE_DISMISSED_KEY = 'crewnbuild_assistant_invite_dismissed'
+const inviteDismissed = () => {
+  try {
+    return sessionStorage.getItem(INVITE_DISMISSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 export default function AssistantMount() {
   const user = useSelector((state) => state.auth.user)
@@ -39,7 +51,22 @@ function AssistantBubble({ user }) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [invite, setInvite] = useState(false)
   const bubbleRef = useRef(null)
+  useEffect(() => {
+    if (inviteDismissed()) return undefined
+    const timer = window.setTimeout(() => setInvite(true), INVITE_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
+  // Closing the invitation hides only the message; the bubble and the chat stay as they are.
+  const dismissInvite = () => {
+    setInvite(false)
+    try {
+      sessionStorage.setItem(INVITE_DISMISSED_KEY, '1')
+    } catch {
+      // Storage unavailable: the message simply shows again on the next visit.
+    }
+  }
   // Tell the page the bubble is there, so toasts and the last buttons of a page move clear of it.
   useEffect(() => {
     const root = document.documentElement
@@ -51,6 +78,7 @@ function AssistantBubble({ user }) {
     }
   }, [])
   const toggle = () => {
+    dismissInvite()
     setLoaded(true)
     setOpen((value) => !value)
   }
@@ -64,6 +92,22 @@ function AssistantBubble({ user }) {
         <Suspense fallback={null}>
           <ChatPanel open={open} user={user} onClose={close} />
         </Suspense>
+      )}
+      {invite && !open && (
+        // Above the bubble, its end edge and pointer lined up with it; never wider than the screen.
+        <div className="fixed bottom-[100px] end-7 z-toast w-max max-w-[min(210px,calc(100vw-2rem))] animate-fadeUp motion-reduce:animate-none max-sm:bottom-[86px] max-sm:end-4">
+          {/* The header's Get started amber. Keeps bouncing gently (the existing floaty keyframes,
+              quicker); still while pointed at, and for reduced motion. */}
+          <div className="relative animate-[floaty_1.6s_ease-in-out_infinite] rounded-xl border border-[#e9a92f] bg-oc-amber py-1.5 pe-7 ps-2.5 shadow-[0_11px_25px_rgba(244,183,64,.28)] hover:[animation-play-state:paused] motion-reduce:animate-none">
+            <button type="button" onClick={toggle} className="text-start text-[11px] font-semibold leading-snug text-oc-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oc-green">
+              {t('assistant.invite')}
+            </button>
+            <button type="button" onClick={dismissInvite} aria-label={t('assistant.inviteDismiss')} className="absolute end-1 top-1 grid h-5 w-5 place-items-center rounded-full text-oc-deep/70 hover:bg-[#e9a92f] hover:text-oc-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-oc-green">
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+            <span aria-hidden="true" className="absolute -bottom-[6px] end-[24.5px] h-2.5 w-2.5 rotate-45 border-b border-e border-[#e9a92f] bg-oc-amber" />
+          </div>
+        </div>
       )}
       <button
         ref={bubbleRef}

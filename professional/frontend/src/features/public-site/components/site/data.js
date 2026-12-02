@@ -166,13 +166,6 @@ export const PROJECTS = [
   },
 ]
 
-export const STATS = [
-  { value: '25+', label: 'Years of experience' },
-  { value: '850+', label: 'Projects delivered' },
-  { value: '120+', label: 'Engineers & architects' },
-  { value: '98%', label: 'On-time delivery' },
-]
-
 export const PROCESS = [
   {
     step: '01',
@@ -236,57 +229,6 @@ export const TEAM = [
     role: 'Projects Director',
     bio: 'Runs delivery operations — 850+ projects shipped on schedule.',
     image: '/site-images/portrait-women-68.jpg',
-  },
-]
-
-export const TESTIMONIALS = [
-  {
-    name: 'Rajesh & Sunita Menon',
-    role: 'Homeowners · The Garden Estate',
-    quote:
-      'CREWNBUILD built our dream home on budget and three weeks early. The weekly photo updates meant we were never out of the loop.',
-    rating: 5,
-    image: '/site-images/portrait-men-41.jpg',
-  },
-  {
-    name: 'Karthik Reddy',
-    role: 'Director · Skyline Infra',
-    quote:
-      'Their project management discipline is unmatched. Milestones hit, quality audited, and every rupee accounted for.',
-    rating: 5,
-    image: '/site-images/portrait-men-12.jpg',
-  },
-  {
-    name: 'Priya Nair',
-    role: 'Homeowner · Cedar Creek',
-    quote:
-      'From permits to paint, they handled everything. As a first-time builder I felt guided at every single step.',
-    rating: 5,
-    image: '/site-images/portrait-women-26.jpg',
-  },
-  {
-    name: 'Aditya Shah',
-    role: 'CEO · Nexus Retail',
-    quote:
-      'Our retail revamp was done in 60 days flat with zero business interruption. Professional, transparent and fast.',
-    rating: 5,
-    image: '/site-images/portrait-men-64.jpg',
-  },
-  {
-    name: 'Farah Khan',
-    role: 'Homeowner · Harbor View',
-    quote:
-      'The material ledger and cost dashboard meant I always knew where my money went. Rare honesty in construction.',
-    rating: 5,
-    image: '/site-images/portrait-women-50.jpg',
-  },
-  {
-    name: 'Suresh Goud',
-    role: 'Facility Head · Forge Industries',
-    quote:
-      'They delivered our factory shell in nine months — quality that passed every third-party inspection on the first try.',
-    rating: 5,
-    image: '/site-images/portrait-men-22.jpg',
   },
 ]
 

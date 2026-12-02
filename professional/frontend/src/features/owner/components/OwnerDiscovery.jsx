@@ -16,7 +16,7 @@
  */
 import { DisclaimerNote } from '../../../shared/ui/DisclaimerNote.jsx'
 import { useEffect, useState } from 'react'
-import { ArrowRight, ChevronRight, Layers, Package, Store, Users } from 'lucide-react'
+import { ArrowRight, ChevronRight, Droplet, Hammer, Layers, Package, PaintRoller, Store, Users, Zap } from 'lucide-react'
 import { fetchShopProducts } from '../../catalog/supplierProductsApi.js'
 import { categoryImage, categorySlug } from '../../shop/components/categoryImagery.js'
 import { discountedPrice } from '../../catalog/components/PriceTag.jsx'
@@ -33,10 +33,10 @@ function DiscoveryPanel({ icon: Icon, title, subtitle, actionLabel, onAction, ac
     <section aria-label={title} className="rounded-2xl border border-oc-line bg-white p-3 shadow-[0_14px_40px_-30px_rgba(15,23,42,0.35)] sm:p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          <Icon aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-oc-green" strokeWidth={2.2} />
+          <Icon aria-hidden="true" className="mt-0.5 h-[18px] w-[18px] shrink-0 text-oc-green" strokeWidth={2.2} />
           <div className="min-w-0">
-            <p className="font-display text-base font-extrabold leading-tight text-oc-ink">{title}</p>
-            {subtitle && <p className="mt-0.5 text-xs text-oc-muted">{subtitle}</p>}
+            <p className="font-display text-[13px] font-extrabold leading-tight text-oc-ink sm:text-sm">{title}</p>
+            {subtitle && <p className="mt-0.5 text-[11px] text-oc-muted">{subtitle}</p>}
           </div>
         </div>
         {onAction && (
@@ -57,10 +57,10 @@ function DiscoveryPanel({ icon: Icon, title, subtitle, actionLabel, onAction, ac
 
 // The trades in the reference's order, each in its own soft tint.
 const TRADES = [
-  { slug: 'painter', labelKey: 'owner.tech.painter', descKey: 'owner.tech.painterDesc', card: 'from-emerald-50 to-white border-emerald-100', pill: 'border-emerald-200 text-emerald-700 hover:bg-emerald-50', halo: 'bg-emerald-100/70' },
-  { slug: 'plumber', labelKey: 'owner.tech.plumber', descKey: 'owner.tech.plumberDesc', card: 'from-sky-50 to-white border-sky-100', pill: 'border-sky-200 text-sky-700 hover:bg-sky-50', halo: 'bg-sky-100/70' },
-  { slug: 'electrician', labelKey: 'owner.tech.electrician', descKey: 'owner.tech.electricianDesc', card: 'from-amber-50 to-white border-amber-100', pill: 'border-amber-200 text-amber-700 hover:bg-amber-50', halo: 'bg-amber-100/70' },
-  { slug: 'carpenter', labelKey: 'owner.tech.carpenter', descKey: 'owner.tech.carpenterDesc', card: 'from-rose-50 to-white border-rose-100', pill: 'border-rose-200 text-rose-700 hover:bg-rose-50', halo: 'bg-rose-100/70' },
+  { slug: 'painter', labelKey: 'owner.tech.painter', descKey: 'owner.tech.painterDesc', icon: PaintRoller, card: 'from-emerald-50 to-white border-emerald-100', pill: 'border-emerald-200 text-emerald-700 hover:bg-emerald-50', halo: 'bg-emerald-100/70', chip: 'bg-emerald-100 text-emerald-700' },
+  { slug: 'plumber', labelKey: 'owner.tech.plumber', descKey: 'owner.tech.plumberDesc', icon: Droplet, card: 'from-sky-50 to-white border-sky-100', pill: 'border-sky-200 text-sky-700 hover:bg-sky-50', halo: 'bg-sky-100/70', chip: 'bg-sky-100 text-sky-700' },
+  { slug: 'electrician', labelKey: 'owner.tech.electrician', descKey: 'owner.tech.electricianDesc', icon: Zap, card: 'from-amber-50 to-white border-amber-100', pill: 'border-amber-200 text-amber-700 hover:bg-amber-50', halo: 'bg-amber-100/70', chip: 'bg-amber-100 text-amber-700' },
+  { slug: 'carpenter', labelKey: 'owner.tech.carpenter', descKey: 'owner.tech.carpenterDesc', icon: Hammer, card: 'from-rose-50 to-white border-rose-100', pill: 'border-rose-200 text-rose-700 hover:bg-rose-50', halo: 'bg-rose-100/70', chip: 'bg-rose-100 text-rose-700' },
 ]
 
 export function OwnerTechnicianSection({ onBook }) {
@@ -79,22 +79,27 @@ export function OwnerTechnicianSection({ onBook }) {
         {TRADES.map((trade) => (
           <div
             key={trade.slug}
-            className={`flex min-w-[78%] snap-start items-center gap-2 overflow-hidden rounded-2xl border bg-gradient-to-br py-2 pl-1 pr-3 sm:min-w-0 ${trade.card}`}
+            className={`flex min-w-[78%] snap-start items-center gap-2 overflow-hidden rounded-xl border bg-gradient-to-br py-1.5 pl-1 pr-2.5 sm:min-w-0 ${trade.card}`}
           >
             {/* The trade's photograph (owner-technicians/), small: head to waist, its
                 full width (both hands) inside the frame. */}
-            <span className="relative h-24 w-[92px] shrink-0 overflow-hidden">
-              <span className={`absolute inset-x-1 top-2 h-16 rounded-full ${trade.halo}`} aria-hidden="true" />
+            <span className="relative h-14 w-16 shrink-0 overflow-hidden">
+              <span className={`absolute inset-x-1 top-1 h-10 rounded-full ${trade.halo}`} aria-hidden="true" />
               <img src={`/landing/owner-technicians/${trade.slug}.png`} alt="" loading="lazy" className="relative mx-auto h-[140%] w-auto max-w-none object-contain object-top" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate font-display text-sm font-extrabold text-oc-ink">{t(trade.labelKey)}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded-full ${trade.chip}`}>
+                  <trade.icon className="h-3 w-3" />
+                </span>
+                <span className="truncate font-display text-[13px] font-extrabold text-oc-ink">{t(trade.labelKey)}</span>
+              </span>
               <span className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-oc-muted">{t(trade.descKey)}</span>
               <button
                 type="button"
                 data-testid={`owner-trade-${trade.slug}`}
                 onClick={() => onBook(trade.slug)}
-                className={`mt-2 inline-flex min-h-7 max-w-full items-center gap-1 self-start rounded-lg border bg-white px-2.5 py-1 text-start text-[11px] font-extrabold leading-tight transition ${trade.pill}`}
+                className={`mt-1.5 inline-flex min-h-6 max-w-full items-center gap-1 self-start rounded-full border bg-white px-2.5 py-0.5 text-start text-[10px] font-extrabold leading-tight shadow-sm transition ${trade.pill}`}
               >
                 {t('owner.tech.bookNow')} <ArrowRight className="h-3 w-3 shrink-0 rtl:-scale-x-100" />
               </button>
@@ -156,7 +161,16 @@ export function OwnerMaterialsSection({ onOpenCatalog, catalogAvailable = true, 
       {products === null ? (
         <div className="h-24 animate-pulse rounded-xl bg-slate-50" />
       ) : shown.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-oc-line px-4 py-4 text-xs text-oc-muted">{t('owner.materials.empty')}</p>
+        // The same message, in a dashed green box with a box icon and soft hills.
+        <div className="relative overflow-hidden rounded-xl border border-dashed border-emerald-300 bg-gradient-to-b from-white to-emerald-50/50">
+          <svg aria-hidden="true" viewBox="0 0 400 40" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-8 w-full text-emerald-100">
+            <path d="M0 40 L0 26 C50 8 95 10 140 24 C185 36 215 34 250 22 C300 6 350 10 400 24 L400 40 Z" fill="currentColor" />
+          </svg>
+          <p className="relative flex items-center justify-center gap-3 px-4 py-6 text-sm font-semibold text-oc-ink">
+            <Package aria-hidden="true" className="h-7 w-7 shrink-0 text-oc-green" strokeWidth={1.75} />
+            {t('owner.materials.empty')}
+          </p>
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
           {shown.map((product) => (

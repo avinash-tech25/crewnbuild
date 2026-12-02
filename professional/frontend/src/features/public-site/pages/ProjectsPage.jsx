@@ -1,7 +1,6 @@
 import SiteLayout from '../components/SiteLayout.jsx'
 import PageHero from '../components/site/PageHero.jsx'
 import ProjectsSection from '../components/site/ProjectsSection.jsx'
-import StatsSection from '../components/site/StatsSection.jsx'
 import CTASection from '../components/site/CTASection.jsx'
 import { IMG } from '../components/site/data.js'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
@@ -18,7 +17,6 @@ export default function Projects() {
         image={IMG.cranes}
       />
       <ProjectsSection />
-      <StatsSection />
       <CTASection />
     </SiteLayout>
   )

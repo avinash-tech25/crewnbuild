@@ -73,6 +73,31 @@ function HeroStats({ stats }) {
 
 export function Hero({ user, metrics = [], stats = [] }) {
   const { t } = useLanguage()
+  const title = t('dash.owner.hero.welcome', { name: user.name ? `, ${user.name}` : '' })
+  const subtitle = t('dash.owner.hero.sub')
+  // The House Owner's banner: a 3D house on the left, a green rule, the greeting, and the
+  // construction scene (villa, crane, hills) on the right. The shared banner is still used
+  // whenever figures are passed in, which keeps every other caller exactly as it was.
+  if (metrics.length === 0 && stats.length === 0) {
+    return (
+      <section
+        className="relative isolate overflow-hidden rounded-2xl border border-oc-green/45 shadow-[0_18px_50px_-40px_rgba(8,62,43,0.45)]"
+        style={{ backgroundImage: 'linear-gradient(100deg, #F4F7F5 0%, #EEF6F1 55%, #DCEFE3 100%)' }}
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-[44%] lg:block">
+          <HeroConstructionScene className="h-full w-full" />
+        </div>
+        <div className="relative flex items-center gap-2.5 px-3 py-2 sm:gap-3 sm:px-4">
+          <img src="/landing/owner-quick/owner-home.png" alt="" aria-hidden="true" width="292" height="197" className="hidden h-12 w-auto shrink-0 object-contain sm:block lg:h-14" />
+          <span aria-hidden="true" className="hidden h-9 w-[3px] shrink-0 rounded-full bg-oc-green sm:block" />
+          <div className="min-w-0 lg:max-w-[52%]">
+            <h1 className="font-display text-base font-extrabold leading-tight tracking-tight text-[#083E2B] sm:text-lg">{title}</h1>
+            <p className="mt-0.5 max-w-2xl text-[11px] leading-4 text-[#3d5246] sm:text-xs">{subtitle}</p>
+          </div>
+        </div>
+      </section>
+    )
+  }
   return (
     <DashboardHero
       avatar={{
@@ -81,8 +106,8 @@ export function Hero({ user, metrics = [], stats = [] }) {
         // mark rather than English letters when there is no name to read.
         name: user.initials || '•',
       }}
-      title={t('dash.owner.hero.welcome', { name: user.name ? `, ${user.name}` : '' })}
-      subtitle={t('dash.owner.hero.sub')}
+      title={title}
+      subtitle={subtitle}
       metrics={metrics}
       illustration={<HeroConstructionScene className="h-full w-full" />}
       variant="cream"
