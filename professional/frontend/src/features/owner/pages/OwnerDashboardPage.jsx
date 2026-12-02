@@ -119,7 +119,7 @@ const NAV_FOR_PAGE = {
   [NAV_DASHBOARD]: NAV_DASHBOARD,
   [NAV_PROJECTS]: NAV_PROJECTS,
   project: NAV_PROJECTS,
-  [NAV_BUY_SELL]: NAV_DASHBOARD,
+  [NAV_BUY_SELL]: NAV_BUY_SELL,
   [NAV_MESSAGES]: NAV_MESSAGES,
   [NAV_PROFILE]: NAV_PROFILE,
 }
@@ -994,8 +994,8 @@ export default function HomeownerDashboard() {
     else openProject(project, 'requests')
   }
 
-  // Dashboard and Projects. Buy & Sell is reached from the dashboard's Quick
-  // Actions; its page and route are unchanged.
+  // Dashboard, Projects and Buy & Sell. Buy & Sell is also reached from the
+  // dashboard's Quick Actions; its page and route are unchanged.
   // `bareIcon`: the icons without their small box, the same style as the
   // builder's navigation (see SidebarNavItem in DashboardShell).
   const nav = [
@@ -1009,6 +1009,7 @@ export default function HomeownerDashboard() {
       // the owner has not opened is still signalled from the top navigation.
       badge: (Number(notificationBadgeCounts.projects || 0) + Number(notificationBadgeCounts.estimates || 0) + requestInbox.unreadCount) || undefined,
     },
+    { id: NAV_BUY_SELL, label: t('ui.buySell'), icon: Store, bareIcon: true },
   ]
 
   // The dashboard's four Quick Actions. Each opens a place that already exists,

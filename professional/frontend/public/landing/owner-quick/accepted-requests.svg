@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-hidden="true">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#eef0f6"/>
+    </linearGradient>
+    <linearGradient id="clip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a873ea"/>
+      <stop offset="1" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="tick" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34c26e"/>
+      <stop offset="1" stop-color="#15803d"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="62" cy="118" rx="40" ry="5" fill="#0f172a" opacity="0.12"/>
+  <!-- the request document -->
+  <rect x="24" y="16" width="70" height="96" rx="9" fill="#d9dceb"/>
+  <rect x="22" y="13" width="70" height="96" rx="9" fill="url(#paper)" stroke="#cfd4e4" stroke-width="1.5"/>
+  <rect x="42" y="6" width="30" height="15" rx="5" fill="url(#clip)"/>
+  <circle cx="57" cy="12" r="3" fill="#f5f1fd"/>
+  <rect x="33" y="32" width="30" height="5" rx="2.5" fill="#8b46d8"/>
+  <rect x="33" y="44" width="48" height="4" rx="2" fill="#c9cede"/>
+  <rect x="33" y="54" width="42" height="4" rx="2" fill="#c9cede"/>
+  <rect x="33" y="64" width="46" height="4" rx="2" fill="#c9cede"/>
+  <rect x="33" y="74" width="28" height="4" rx="2" fill="#c9cede"/>
+  <!-- accepted -->
+  <circle cx="90" cy="88" r="24" fill="#ffffff"/>
+  <circle cx="90" cy="88" r="20" fill="url(#tick)"/>
+  <ellipse cx="84" cy="78" rx="9" ry="5" fill="#ffffff" opacity="0.25"/>
+  <path d="M80 88.5l7 7 13-14" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

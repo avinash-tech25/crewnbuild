@@ -12,9 +12,10 @@ import json
 import uuid
 from datetime import date as date_value
 from datetime import datetime, time, timedelta
-from typing import Any
+from typing import Any, cast
 
 from fastapi import HTTPException, UploadFile
+from sqlalchemy import String
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -97,6 +98,18 @@ def checked_work_date(value: str) -> date_value:
         return datetime.fromisoformat(value).date()
     except (TypeError, ValueError):
         raise HTTPException(status_code=422, detail="Enter a valid work date") from None
+
+
+def checked_work_title(value: str) -> str:
+    """The day's work title, trimmed. Crash fixed: one longer than its column used to
+    reach the database and fail with a 500; it is a 400 with the limit now."""
+    title = (value or "").strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Work Description / Title is required")
+    limit = cast(String, DailyCostRegister.__table__.c.work_type.type).length or 0
+    if len(title) > limit:
+        raise HTTPException(status_code=400, detail=f"Work title must be {limit} characters or fewer.")
+    return title
 
 
 def workflow_metadata() -> dict:
@@ -908,8 +921,7 @@ class DailyCostService:
         normalized_status = action.strip().upper()
         if normalized_status not in {"IN_PROGRESS", "CLOSED"}:
             raise HTTPException(status_code=400, detail="Invalid daily workflow action")
-        if not work_title.strip():
-            raise HTTPException(status_code=400, detail="Work Description / Title is required")
+        work_title = checked_work_title(work_title)
         # Every photo and video is checked (type, size) before anything is
         # written, so a bad file can no longer leave the day half-saved.
         for files, category in ((images or [], SITE_IMAGE), (videos or [], SITE_VIDEO)):

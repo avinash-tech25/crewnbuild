@@ -139,8 +139,9 @@ export default function OwnerProjectWorkspace({
     <div className="space-y-3">
       {/* One navigation row: back to the Projects list (the same action as
           before), then the project's tabs. The project's name is already in
-          the breadcrumb above, so it is not repeated as a heading here. The
-          tabs scroll sideways on a phone rather than wrapping. */}
+          the breadcrumb above, so it is not repeated as a heading here. Where
+          the tabs do not fit on one line they wrap onto the next, so the row
+          never scrolls sideways. */}
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -151,9 +152,13 @@ export default function OwnerProjectWorkspace({
         >
           <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />
         </button>
-      <div role="tablist" aria-label={td(project?.title)} className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1">
-        {tabs.map((entry) => {
+      <div role="tablist" aria-label={td(project?.title)} className="flex min-w-0 flex-1 flex-wrap gap-0.5 rounded-2xl border border-slate-200 bg-white p-1">
+        {tabs.map((entry, index) => {
           const active = isActive(entry)
+          // A filled tab (the selected one, or red Live Camera) has no line beside it:
+          // the line would sit against its coloured edge.
+          const filled = (tab) => tab.id === 'liveCamera' || isActive(tab)
+          const divided = index > 0 && !filled(entry) && !filled(tabs[index - 1])
           const badgeCount = entry.view ? 0 : Number(badges[entry.section] || 0)
           return (
             <button
@@ -162,14 +167,18 @@ export default function OwnerProjectWorkspace({
               role="tab"
               aria-selected={active}
               onClick={() => openTab(entry)}
-              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold transition ${
+              className={`relative inline-flex h-9 flex-auto shrink-0 items-center justify-center gap-1.5 rounded-xl px-2.5 max-xl:px-2 text-xs font-extrabold whitespace-nowrap transition ${
+                // A faint line between tabs, where they sit on one line.
+                divided ? "lg:before:absolute lg:before:-start-px lg:before:top-1/2 lg:before:h-4 lg:before:w-px lg:before:-translate-y-1/2 lg:before:bg-slate-400 lg:before:content-['']" : ''
+              } ${
                 // Live Camera stands out: red, blinking (live-camera-blink, index.css).
                 entry.id === 'liveCamera'
                   ? `live-camera-blink font-black ${active ? 'bg-red-700 text-white shadow-sm ring-2 ring-red-300' : 'bg-red-600 text-white hover:bg-red-700'}`
                   : active ? 'bg-brand-700 text-white shadow-sm' : 'text-graphite/55 hover:bg-slate-50 hover:text-graphite'
               }`}
             >
-              <entry.icon className="h-3.5 w-3.5" />
+              {/* The icons give way below 1280px so all the tabs keep to one line. */}
+              <entry.icon className="h-3.5 w-3.5 max-xl:hidden" />
               {entry.label}
               {/* Always in place for a section that counts (hidden at 0), so a count
                   arriving never moves the tabs. */}

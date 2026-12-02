@@ -30,7 +30,7 @@ Engineer in Tamil, at 6 widths. Dashboard headers were measured in English, Telu
 | 10 | Top banner (hero) | High | Already fixed | None, left unchanged | Already fixed | Desktop and mobile |
 | 11 | Top banner (hero) | Medium | Already fixed | None, left unchanged | Already fixed | Desktop and mobile |
 | 12 | Top banner (hero) | High | Already fixed | None, left unchanged | Already fixed | Desktop and mobile, functional: each slide has its own button and link |
-| 13 | Top banner (hero) | Medium | Partially fixed | Weather removed from the home page header only; other pages keep it | Completed | Desktop and mobile, functional |
+| 13 | Top banner (hero) | Medium | Partially fixed | Weather was removed from the home page header, then restored on request; every public page shows it | Reverted | Desktop and mobile, functional |
 | 14 | Top banner (hero) | Low | Already fixed | None, left unchanged | Already fixed | Desktop and mobile |
 | 15 | Top banner (hero) | Low | Already fixed | None, left unchanged | Already fixed | Desktop and mobile |
 | 16 | 3D house section | High | Already fixed | None, left unchanged | Already fixed | Desktop and mobile |

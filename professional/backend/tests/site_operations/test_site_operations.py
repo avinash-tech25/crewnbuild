@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from conftest import ClientFactory, app_routes
+from fastapi import HTTPException
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from files.test_files import PNG, FakeStorage
@@ -114,11 +115,26 @@ def test_the_daily_record_its_photos_and_who_reads_it(client: TestClient, databa
     assert (workflow(site).status_code, detail(workflow(site))) == (409, "This day is completed and cannot be edited")
 
 
+def test_the_work_title_fits_its_column() -> None:
+    assert site_service.checked_work_title("  Footings  ") == "Footings"
+    assert site_service.checked_work_title("x" * 120) == "x" * 120
+    for value, message in (
+        ("   ", "Work Description / Title is required"),
+        ("x" * 121, "Work title must be 120 characters or fewer."),
+    ):
+        with pytest.raises(HTTPException) as refused:
+            site_service.checked_work_title(value)
+        assert (refused.value.status_code, refused.value.detail) == (400, message)
+
+
 def test_the_daily_record_refuses_bad_input(site: Site) -> None:
     assert detail(workflow(site, work_date="2026-11-11")).startswith("Daily record is closed after")
     assert detail(workflow(site, work_date="12/11/2026")) == "Enter a valid work date"  # crash fixed
     assert detail(workflow(site, action="LATER")) == "Invalid daily workflow action"
     assert detail(workflow(site, planned_quantity="lots")) == "Planned quantity must be a number."
+    assert detail(workflow(site, work_title="   ")) == "Work Description / Title is required"
+    too_long = workflow(site, work_title="x" * 121)  # crash fixed: was a 500 from the database
+    assert (too_long.status_code, detail(too_long)) == (400, "Work title must be 120 characters or fewer.")
     unknown = json.dumps([{"material_name": "Cement", "quantity_used": 1, "product_id": str(uuid.uuid4())}])
     assert detail(workflow(site, material_usage=unknown)) == "Unknown product for Cement."  # crash fixed
     outsider = site.builder.post(

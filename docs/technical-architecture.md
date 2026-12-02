@@ -640,6 +640,7 @@ The naming convention is set once on SQLAlchemy `MetaData(naming_convention=...)
 - **DB-05** Every `_id` column has a foreign key, unless it points to another system (Razorpay, S3) — those are named `external_` or `provider_` (`razorpay_order_id` stays as the provider's own name).
 - **DB-06** Every foreign key column is indexed.
 - **DB-07** Users are never hard-deleted while history depends on them: account deletion sets `deleted_at` and anonymises personal fields (name, e-mail, phone, address) instead.
+- **DB-08** Property listings are never removed: the seller's delete sets `deleted_at`, and an archived listing is hidden everywhere exactly as a removed one was. The database enforces it (a `DELETE` archives the row, `TRUNCATE` is refused, the id never changes, archiving cannot be undone, photos and enquiries are `RESTRICT`). Its Property ID is issued once by the database and kept for ever in the append-only `property_reference_codes` (no key to the listing). These triggers guard against mistakes, not against the owning role (as with `admin_audit_logs`).
 
 ### 9.4 Standard columns
 
@@ -731,7 +732,7 @@ The 98 current tables become 100 target tables: 44 are renamed, 2 are split in t
 | Messaging | `messages` | `messages` | int | UUID |
 | Messaging | `notifications` | `notifications` | int | UUID |
 | Files | `uploaded_files` | `files` | int | Rename, UUID |
-| Property | `property_listings` | `property_listings` | int | UUID; hard delete kept (no `deleted_at`: the seller's delete removes the listing, its photos and enquiries, as before) |
+| Property | `property_listings` | `property_listings` | int | UUID; archived, never removed: `deleted_at` (0012; the seller's delete hides it exactly as a removal did, its photos and enquiries stay, RESTRICT); Property ID `reference_code` (0014), issued by the database from the append-only registry `property_reference_codes` (0013) |
 | Property | `property_listing_images` | `property_listing_images` | int | UUID |
 | Cameras | `cctv_devices`, `cctv_channels`, `cctv_device_credentials`, `cctv_discovery_results`, `cctv_playback_sessions`, `cctv_project_access`, `cctv_audit_events` | same names | uuid | Add FK to `projects`, `users` where missing |
 | Cameras | `cctv_rate_limit_events` | `cctv_rate_limit_events` | bigint | UUID |

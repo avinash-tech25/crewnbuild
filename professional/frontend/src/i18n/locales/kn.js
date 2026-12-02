@@ -3310,6 +3310,10 @@ const base = {
   'property.age': 'ವಯಸ್ಸು (ವರ್ಷಗಳು)',
   'property.about': 'ಈ ಆಸ್ತಿಯ ಬಗ್ಗೆ',
   'property.seller': 'ಮಾರಾಟಗಾರ',
+  // NEEDS NATIVE-SPEAKER REVIEW: Property ID strings (added 2026-11-30, not reviewed).
+  'property.id': 'ಆಸ್ತಿ ಐಡಿ',
+  'property.copyId': 'ಆಸ್ತಿ ಐಡಿ ನಕಲಿಸಿ',
+  'property.idCopied': 'ಆಸ್ತಿ ಐಡಿ ನಕಲಿಸಲಾಗಿದೆ',
   'property.contactHidden': 'ನಿಮ್ಮ ಮತ್ತು ಮಾರಾಟಗಾರರ ನಡುವಿನ ವಿನಂತಿ ಸ್ವೀಕರಿಸಿದ ನಂತರ ಸಂಪರ್ಕ ವಿವರಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಲಾಗುತ್ತದೆ.',
   'property.photo': 'ಫೋಟೋ',
   'property.noPhotos': 'ಯಾವುದೇ ಫೋಟೋ ಸೇರಿಸಿಲ್ಲ',

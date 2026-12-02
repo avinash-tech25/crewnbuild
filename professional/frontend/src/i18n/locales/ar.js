@@ -3668,6 +3668,10 @@ const base = {
   'property.age': 'العمر (سنوات)',
   'property.about': 'حول هذا العقار',
   'property.seller': 'البائع',
+  // NEEDS NATIVE-SPEAKER REVIEW: Property ID strings (added 2026-11-30, not reviewed).
+  'property.id': 'رقم العقار',
+  'property.copyId': 'نسخ رقم العقار',
+  'property.idCopied': 'تم نسخ رقم العقار',
   'property.contactHidden': 'تتم مشاركة بيانات الاتصال بمجرد قبول طلب بينك وبين البائع.',
   'property.photo': 'صورة',
   'property.noPhotos': 'لم تتم إضافة صور',

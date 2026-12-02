@@ -138,7 +138,8 @@ def delete_property_listing(
     user: User = Depends(current_user),
     service: PropertyListingService = Depends(get_property_listing_service),
 ):
-    """Delete a listing the caller owns (its photos and enquiries go with it)."""
+    """Delete a listing the caller owns: it is archived, hidden from then on exactly as a
+    removed one was (its UUID, Property ID, photos and enquiries are kept)."""
     return service.delete_property_listing(listing_id=listing_id, user=user)
 
 

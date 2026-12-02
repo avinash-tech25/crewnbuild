@@ -49,23 +49,38 @@ function requestState(request) {
   return 'pending'
 }
 
-function StatCard({ icon: Icon, label, value, sub, tone, onClick }) {
+// Each stat card's picture, in public/landing/owner-quick/: a site under
+// construction, a request with an accepted tick, a builder holding plans, rising
+// progress bars. A picture that fails to load gives way to the icon.
+const STAT_PICTURES = {
+  projects: '/landing/owner-quick/construction.png',
+  accepted: '/landing/owner-quick/accepted-requests.svg',
+  sent: '/landing/owner-quick/builder-plans.png',
+  progress: '/landing/owner-quick/average-progress.svg',
+}
+
+function StatCard({ icon: Icon, picture, label, value, sub, tone, onClick }) {
+  const [pictureFailed, setPictureFailed] = useState(false)
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`group flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left shadow-[0_14px_40px_-30px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 ${tone.card}`}
+      className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left shadow-[0_14px_40px_-30px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 ${tone.card}`}
     >
-      <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${tone.chip}`}>
-        <Icon className="h-6 w-6" />
-      </span>
+      {picture && !pictureFailed ? (
+        <img src={picture} alt="" width="48" height="48" loading="lazy" onError={() => setPictureFailed(true)} className="h-12 w-12 shrink-0 object-contain" />
+      ) : (
+        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${tone.chip}`}>
+          <Icon className="h-5 w-5" />
+        </span>
+      )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-bold text-graphite/80">{label}</span>
-        <span className="block font-display text-2xl font-extrabold leading-tight text-graphite [overflow-wrap:anywhere]">{value}</span>
-        {sub && <span className="block truncate text-xs text-graphite/55">{sub}</span>}
+        <span className="block truncate text-xs font-bold text-graphite/80">{label}</span>
+        <span className="block font-display text-xl font-extrabold leading-tight text-graphite [overflow-wrap:anywhere]">{value}</span>
+        {sub && <span className="block truncate text-[11px] text-graphite/55">{sub}</span>}
       </span>
-      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition group-hover:translate-x-0.5 ${tone.arrow}`}>
-        <ChevronRight className="h-5 w-5" />
+      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full transition group-hover:translate-x-0.5 ${tone.arrow}`}>
+        <ChevronRight className="h-4 w-4" />
       </span>
     </button>
   )
@@ -323,13 +338,13 @@ export default function ContractorAnalyticsSection({ projectList = [], requestLi
           labels were cut to a few letters and a worded value such as "Not
           available" spilled out of the card and the page). */}
       <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Layers} label={t('dash.bld.totalProjects')} value={projectStats.total} sub={projectsNotStarted ? t('progress.scheduleNotStarted') : t('dash.bld.currentProjectsSub', { count: projectStats.groups.current.length })}
+        <StatCard icon={Layers} picture={STAT_PICTURES.projects} label={t('dash.bld.totalProjects')} value={projectStats.total} sub={projectsNotStarted ? t('progress.scheduleNotStarted') : t('dash.bld.currentProjectsSub', { count: projectStats.groups.current.length })}
           tone={{ card: 'border-blue-200 bg-blue-50', chip: 'bg-blue-100 text-blue-700', arrow: 'bg-blue-100 text-blue-700' }} onClick={go('projects', projectsTab(firstProjectsTab))} />
-        <StatCard icon={ClipboardList} label={t('dash.bld.acceptedRequests')} value={requestStats.accepted} sub={t('dash.contractor.analytics.pendingSub', { count: requestStats.pending })}
+        <StatCard icon={ClipboardList} picture={STAT_PICTURES.accepted} label={t('dash.bld.acceptedRequests')} value={requestStats.accepted} sub={t('dash.contractor.analytics.pendingSub', { count: requestStats.pending })}
           tone={{ card: 'border-purple-200 bg-purple-50', chip: 'bg-purple-100 text-purple-700', arrow: 'bg-purple-100 text-purple-700' }} onClick={go('requestsBoard', '?status=accepted')} />
-        <StatCard icon={Send} label={t('dash.bld.proposalsSent')} value={requestStats.sent} sub={t('dash.contractor.analytics.rejectedSub', { count: requestStats.rejected })}
+        <StatCard icon={Send} picture={STAT_PICTURES.sent} label={t('dash.bld.proposalsSent')} value={requestStats.sent} sub={t('dash.contractor.analytics.rejectedSub', { count: requestStats.rejected })}
           tone={{ card: 'border-green-200 bg-green-50', chip: 'bg-green-100 text-green-700', arrow: 'bg-green-100 text-green-700' }} onClick={go('requestsBoard', '?status=sent')} />
-        <StatCard icon={BarChart3} label={t('dash.bld.averageProgress')} value={projectStats.averageProgress === null ? '–' : formatPercent(projectStats.averageProgress)} sub={projectStats.averageProgress !== null ? t('dash.contractor.analytics.upcomingSub', { count: projectStats.groups.upcoming.length }) : workStarted ? t('progress.notAvailable') : t('dash.bld.noWorkStarted')}
+        <StatCard icon={BarChart3} picture={STAT_PICTURES.progress} label={t('dash.bld.averageProgress')} value={projectStats.averageProgress === null ? '–' : formatPercent(projectStats.averageProgress)} sub={projectStats.averageProgress !== null ? t('dash.contractor.analytics.upcomingSub', { count: projectStats.groups.upcoming.length }) : workStarted ? t('progress.notAvailable') : t('dash.bld.noWorkStarted')}
           tone={{ card: 'border-orange-200 bg-orange-50', chip: 'bg-orange-100 text-orange-600', arrow: 'bg-orange-100 text-orange-600' }} onClick={go('projects')} />
       </div>
 

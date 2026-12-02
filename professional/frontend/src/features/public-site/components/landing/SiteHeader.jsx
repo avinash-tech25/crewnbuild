@@ -269,10 +269,9 @@ export function SiteHeader({ text, brandHref = "#top" }) {
         {!menuMode && <span aria-hidden="true" className={`${navEdgeRuleClass} ${barItemClass}`}><NavRule /></span>}
 
         {/* The weather where the visitor is (or chooses), beside the language
-            switch; its detail opens in a popover. Fades with the bar on scroll.
-            Not on the landing page, whose bar stays short. */}
+            switch; its detail opens in a popover. Fades with the bar on scroll. */}
         <span ref={weatherRef} className={`${barItemClass} shrink-0 me-[10px] max-[1365px]:me-2 max-[380px]:me-1.5 ${menuMode ? "ms-auto" : ""}`}>
-          {brandHref !== "#top" && <PublicWeatherIndicator concealed={scrolled} />}
+          <PublicWeatherIndicator concealed={scrolled} />
         </span>
 
         {/* Every language the app offers, not a two-way English/Arabic flip.

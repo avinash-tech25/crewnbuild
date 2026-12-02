@@ -680,7 +680,7 @@ From technical-architecture.md section 10, checked against both codebases: every
 | Projects | `requests` | split into `project_requests`, `property_enquiries` | Split by kind: project rows and property rows; UUID |
 | Projects | `reviews` | `project_reviews` | Rename, UUID; read by nearby-contractor search (kept: in use) |
 | Property | `property_listing_images` | `property_listing_images` | UUID |
-| Property | `property_listings` | `property_listings` | UUID; hard delete kept (no `deleted_at`: the seller's delete removes the listing, its photos and enquiries, as before) |
+| Property | `property_listings` | `property_listings` | UUID; archived, never removed: `deleted_at` (0012; the seller's delete hides it exactly as a removal did, its photos and enquiries stay, RESTRICT); Property ID `reference_code` (0014), issued by the database from the append-only registry `property_reference_codes` (0013) |
 | Site operations | `builder_offline_suppliers` | `builder_offline_suppliers` | UUID |
 | Site operations | `builder_workers` | `builder_workers` | UUID |
 | Site operations | `daily_record_adjustments` | `site_daily_record_adjustments` | Rename, UUID |

@@ -156,7 +156,7 @@ export function SiteFooter({ text, language, onSelectLanguage }) {
             <div className="flex items-center gap-2 max-wide:mt-[13px]" dir="ltr">
               <span className="font-semibold">Powered by</span>
               <a href="https://trysol.com/" target="_blank" rel="noopener noreferrer" aria-label="Trysol (opens in a new tab)" className="inline-flex">
-                <img src="/trysol-brand.jpg" alt="Trysol" className="h-[22px] w-auto object-contain mix-blend-screen [filter:invert(1)_grayscale(1)_brightness(1.4)]" />
+                <img src="/trysol-brand.jpg" alt="Trysol" className="h-[36px] w-auto object-contain mix-blend-screen [filter:invert(1)_grayscale(1)_brightness(1.4)]" />
               </a>
             </div>
 

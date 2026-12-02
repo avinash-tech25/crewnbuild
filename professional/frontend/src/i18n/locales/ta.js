@@ -3310,6 +3310,10 @@ const base = {
   'property.age': 'வயது (ஆண்டுகள்)',
   'property.about': 'இந்தச் சொத்தைப் பற்றி',
   'property.seller': 'விற்பனையாளர்',
+  // NEEDS NATIVE-SPEAKER REVIEW: Property ID strings (added 2026-11-30, not reviewed).
+  'property.id': 'சொத்து அடையாள எண்',
+  'property.copyId': 'சொத்து அடையாள எண்ணை நகலெடு',
+  'property.idCopied': 'சொத்து அடையாள எண் நகலெடுக்கப்பட்டது',
   'property.contactHidden': 'உங்களுக்கும் விற்பனையாளருக்கும் இடையிலான கோரிக்கை ஏற்கப்பட்டதும் தொடர்பு விவரங்கள் பகிரப்படும்.',
   'property.photo': 'புகைப்படம்',
   'property.noPhotos': 'புகைப்படங்கள் சேர்க்கப்படவில்லை',

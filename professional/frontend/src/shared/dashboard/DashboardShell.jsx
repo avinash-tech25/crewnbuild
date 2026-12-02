@@ -218,11 +218,14 @@ export function DashboardTopbar({ searchValue, onSearchChange, searchPlaceholder
             key. Hidden below `sm`, where the row has no width to spare once
             search and the account controls have taken theirs. */}
         {leading || (
-        <div className="hidden shrink-0 -ms-2 sm:block">
+        <div className="hidden shrink-0 -ms-2 sm:flex sm:items-center">
           {/* The landing page's logo and wordmark, straight on the white bar
               as on the landing header. In dark mode the bar turns dark, so the
-              wordmark gets the landing's white pill to stay readable. */}
-          <span className="inline-flex items-center rounded-full dark:bg-[#fff] dark:py-[5px] dark:ps-[10px] dark:pe-[14px]">
+              wordmark gets the landing's white pill to stay readable. A size up
+              from the shared small logo, which read too small in this corner; at
+              this size the pill takes no padding above and below, so it stays
+              inside the 56px bar. */}
+          <span className="inline-flex items-center rounded-full dark:bg-[#fff] dark:ps-[10px] dark:pe-[14px] [&_img]:!w-[84px] [&_img]:!h-[52px]">
             {/* The logo always leads to the public landing page; it never signs out. */}
             <Brand logoOnly small />
           </span>

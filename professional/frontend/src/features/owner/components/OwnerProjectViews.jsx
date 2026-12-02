@@ -1,6 +1,9 @@
 import { DisclaimerNote } from '../../../shared/ui/DisclaimerNote.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Calculator, Calendar, Globe2, HardHat, Home, IndianRupee, MapPin, Pencil, Plus, RotateCw, Save, Trash2, X } from 'lucide-react'
+import {
+  AlertTriangle, Building2, Calculator, Calendar, CalendarCheck, CalendarDays, CheckCircle2, Clock3, Coins, FileText, Globe2, Handshake,
+  HardHat, Home, IndianRupee, LandPlot, Layers, MapPin, Pencil, Plus, RotateCw, Save, Trash2, X,
+} from 'lucide-react'
 import PincodeAreaHint from '../../../shared/ui/PincodeAreaHint.jsx'
 import BudgetInWords from '../../../shared/ui/BudgetInWords.jsx'
 import StatusPill from '../../../shared/dashboard/StatusPill.jsx'
@@ -652,6 +655,15 @@ export function ProjectDetailRow({ icon: Icon, label, value }) {
 }
 
 export const defaultProjectImage = '/site-images/photo-1600585154340-be6161a56a0c-w900.jpg'
+// The Overview's key-fact tiles: a soft colour and an icon per fact.
+const FACT_TONES = {
+  green: 'border-emerald-100 bg-[#EDF8F1] text-[#1f9d55]',
+  purple: 'border-violet-100 bg-[#F5F1FD] text-[#8b46d8]',
+  blue: 'border-sky-100 bg-[#EEF5FE] text-[#1683E8]',
+  orange: 'border-amber-100 bg-[#FEF6EA] text-[#F58A00]',
+  teal: 'border-teal-100 bg-[#ECF8F7] text-teal-700',
+  violet: 'border-indigo-100 bg-[#F1F1FD] text-indigo-600',
+}
 // The Overview's Edit form, filled from the project as it is now. Only the
 // fields PATCH /projects/{id}/requirement already saves are offered; pincode,
 // country and construction type stay as they are (see the form below).
@@ -1137,22 +1149,25 @@ export function ProjectDetailPanel({ project, ownerName, activeTab, onRequestUpd
                   </div>
                 </form>
               )}
+              {/* On wide screens the header and the fact tiles share one row, so
+                  the space beside the name is used; stacked below that. */}
+              <div className="xl:grid xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:items-center xl:gap-6">
               {/* Header: the cover, the project's name and status, its owner and
                   location, and Edit -- one compact row instead of a hero. */}
               <div className="flex items-start gap-3 sm:gap-4">
                 <SmartImage
                   src={project.cover_image_url ? imageUrl(project.cover_image_url) : defaultProjectImage}
                   alt={projectTitle}
-                  className="h-14 w-14 shrink-0 rounded-xl object-cover sm:h-20 sm:w-20 sm:rounded-2xl"
+                  className="h-16 w-16 shrink-0 rounded-xl object-cover shadow-sm sm:h-28 sm:w-32 sm:rounded-2xl"
                   fallback="from-ocbrand-100 to-ocbrand-50"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <h3 className="min-w-0 break-words font-display text-lg font-extrabold leading-snug text-oc-ink sm:text-xl">{projectTitle}</h3>
+                    <h3 className="min-w-0 break-words font-display text-lg font-extrabold leading-snug text-oc-ink sm:text-2xl">{projectTitle}</h3>
                     <StatusPill status={project.status || 'active'} />
                   </div>
-                  <p className="mt-0.5 text-sm font-semibold text-oc-ink">{td(ownerName) || t('dash.owner.profile.homeOwner')}</p>
-                  <p className="mt-0.5 flex items-start gap-1 text-sm text-oc-muted">
+                  <p className="mt-1 text-sm font-semibold text-oc-ink">{td(ownerName) || t('dash.owner.profile.homeOwner')}</p>
+                  <p className="mt-1 flex items-start gap-1 text-sm text-oc-muted">
                     <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-label={t('dash.owner.projectDetails.location')} />
                     <span className="min-w-0 break-words">{`${td(project.address) || ''} ${project.pincode || ''}`.trim() || t('dash.common.notSet')}</span>
                   </p>
@@ -1161,38 +1176,52 @@ export function ProjectDetailPanel({ project, ownerName, activeTab, onRequestUpd
                   <button
                     type="button"
                     onClick={startOverviewEdit}
-                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-oc-line bg-white px-3 text-xs font-extrabold text-oc-deep shadow-sm transition hover:bg-oc-deep hover:text-white"
+                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-oc-line bg-white px-3.5 text-sm font-extrabold text-oc-ink shadow-sm transition hover:bg-oc-deep hover:text-white"
                   >
                     <Pencil className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{t('dash.common.edit')}</span>
                   </button>
                 )}
               </div>
 
-              {/* Key facts at a glance. The active amount (contract value, or the
-                  awarded builder's quotation) is the highlighted tile. */}
-              <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {/* Key facts at a glance, each in its own colour. The active amount
+                  (contract value, or the awarded builder's quotation) comes first. */}
+              <dl className="mt-5 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3 xl:mt-0">
                 {[
                   contractValueLabel
-                    ? [t('dash.common.contractValue'), contractValueLabel, true]
-                    : awardedQuotationLabel ? [t('request.flow.builderQuotation'), awardedQuotationLabel, true] : null,
-                  [t('dash.common.originalBudget'), budgetLabel],
-                  [t('dash.owner.projectDetails.startDate'), formatProjectDate(project.start_date, t)],
-                  [t('dash.owner.projectDetails.endDate'), formatProjectDate(project.end_date, t)],
-                  [t('dash.common.landArea'), `${project.land_area || 0} ${t('dash.owner.profile.sqFt')}`],
-                  [t('dash.owner.projectDetails.projectType'), `${Number(project.floors || 1) === 1 ? t('dash.owner.contractors.floorsOne', { n: project.floors || 1 }) : t('dash.owner.contractors.floorsMany', { n: project.floors || 1 })} ${buildingTypeText(project.building_type, t)}`.trim()],
-                ].filter(Boolean).map(([label, value, highlight]) => (
-                  <div key={label} className={`min-w-0 rounded-xl px-3 py-2.5 ${highlight ? 'bg-oc-mint ring-1 ring-oc-green/25' : 'bg-oc-sunken'}`}>
-                    <dt className="text-[11px] font-semibold text-oc-muted">{label}</dt>
-                    <dd className={`mt-0.5 break-words font-display text-[15px] font-extrabold leading-snug ${highlight ? 'text-oc-deep' : 'text-oc-ink'}`}>{value || t('dash.common.notSet')}</dd>
+                    ? [t('dash.common.contractValue'), contractValueLabel, Handshake, 'green']
+                    : awardedQuotationLabel ? [t('request.flow.builderQuotation'), awardedQuotationLabel, Handshake, 'green'] : null,
+                  [t('dash.common.originalBudget'), budgetLabel, Coins, 'purple'],
+                  [t('dash.owner.projectDetails.startDate'), formatProjectDate(project.start_date, t), CalendarDays, 'blue'],
+                  [t('dash.owner.projectDetails.endDate'), formatProjectDate(project.end_date, t), CalendarCheck, 'orange'],
+                  [t('dash.common.landArea'), `${project.land_area || 0} ${t('dash.owner.profile.sqFt')}`, LandPlot, 'teal'],
+                  [t('dash.owner.projectDetails.projectType'), `${Number(project.floors || 1) === 1 ? t('dash.owner.contractors.floorsOne', { n: project.floors || 1 }) : t('dash.owner.contractors.floorsMany', { n: project.floors || 1 })} ${buildingTypeText(project.building_type, t)}`.trim(), Building2, 'violet'],
+                ].filter(Boolean).map(([label, value, Icon, tone]) => (
+                  <div key={label} className={`flex min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-3 shadow-sm ${FACT_TONES[tone]}`}>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/80 shadow-sm">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <dt className="text-[11px] font-semibold leading-4 text-oc-muted">{label}</dt>
+                      <dd className="mt-0.5 break-words font-display text-[15px] font-extrabold leading-snug text-oc-ink">{value || t('dash.common.notSet')}</dd>
+                    </div>
                   </div>
                 ))}
               </dl>
+              </div>
 
+              <hr className="my-5 border-oc-line" />
+
+              {/* The description beside the project details on wide screens;
+                  the details take the full width when there is no description. */}
+              <div className={`grid grid-cols-1 gap-4 ${td(project.description) ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]' : ''}`}>
               {/* The owner's own description, readable in full on demand. */}
               {td(project.description) && (
-                <div className="mt-5">
-                  <h4 className="text-sm font-extrabold text-oc-ink">{t('dash.common.description')}</h4>
-                  <p className={`mt-1 whitespace-pre-line text-sm leading-6 text-oc-muted ${descriptionOpen ? '' : 'line-clamp-3'}`}>{td(project.description)}</p>
+                <div className="min-w-0 rounded-2xl border border-emerald-100 bg-gradient-to-b from-[#F1F9F4] to-white p-4 shadow-sm sm:p-5">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#1f9d55] shadow-sm"><FileText className="h-4 w-4" aria-hidden="true" /></span>
+                    <h4 className="text-base font-extrabold text-oc-ink">{t('dash.common.description')}</h4>
+                  </div>
+                  <p className={`mt-3 whitespace-pre-line text-sm leading-6 text-oc-ink ${descriptionOpen ? '' : 'line-clamp-3'}`}>{td(project.description)}</p>
                   {String(project.description || '').length > 160 && (
                     <button type="button" onClick={() => setDescriptionOpen((open) => !open)} className="mt-1 py-1 text-xs font-extrabold text-oc-green hover:text-oc-deep">
                       {descriptionOpen ? t('catalog.showLess') : t('catalog.showMore')}
@@ -1201,11 +1230,15 @@ export function ProjectDetailPanel({ project, ownerName, activeTab, onRequestUpd
                 </div>
               )}
 
-              {/* Every remaining field as a plain label / value list: one column
-                  on a phone, two from tablet up. */}
-              <div className="mt-5">
-                <h4 className="text-sm font-extrabold text-oc-ink">{t('site.estimate.details')}</h4>
-                <dl className="mt-1 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+              {/* Every remaining field as a label / value list: one column on a
+                  phone, two from tablet up with a line between them. */}
+              <div className="min-w-0 overflow-hidden rounded-2xl border border-oc-line bg-white shadow-sm">
+                <div className="flex items-center gap-3 border-b border-oc-line bg-oc-paper px-4 py-3 sm:px-5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#E4F3EA] text-[#1f9d55]"><Layers className="h-4 w-4" aria-hidden="true" /></span>
+                  <h4 className="text-base font-extrabold text-oc-ink">{t('site.estimate.details')}</h4>
+                </div>
+                <dl className="relative grid grid-cols-1 gap-x-12 px-4 pb-2 sm:grid-cols-2 sm:px-6">
+                  <span aria-hidden="true" className="absolute inset-y-3 left-1/2 hidden w-px bg-oc-line sm:block" />
                   {[
                     [t('dash.common.projectName'), projectTitle],
                     [t('dash.common.address'), td(project.address)],
@@ -1220,12 +1253,21 @@ export function ProjectDetailPanel({ project, ownerName, activeTab, onRequestUpd
                       ? optionLabel(t, COMPLIANCE_STATUS_KEYS, project.compliance_status)
                       : t('dash.owner.projectDetails.pendingVerification')],
                   ].map(([label, value]) => (
-                    <div key={label} className="flex items-start justify-between gap-4 border-b border-oc-line/70 py-2.5 text-sm">
+                    <div key={label} className="flex items-center justify-between gap-4 border-b border-oc-line/70 py-2.5 text-sm">
                       <dt className="shrink-0 text-oc-muted">{label}</dt>
-                      <dd className="min-w-0 break-words text-end font-semibold text-oc-ink">{value || t('dash.common.notSet')}</dd>
+                      {label === t('dash.owner.projectDetails.compliance') ? (
+                        // The same status, as a coloured pill: green once eligible, amber otherwise.
+                        <dd className={`inline-flex min-w-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${project.compliance_status === 'Eligible' ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-amber-50 text-amber-800 ring-amber-200'}`}>
+                          {project.compliance_status === 'Eligible' ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                          <span className="break-words">{value}</span>
+                        </dd>
+                      ) : (
+                        <dd className="min-w-0 break-words text-end font-semibold text-oc-ink">{value || t('dash.common.notSet')}</dd>
+                      )}
                     </div>
                   ))}
                 </dl>
+              </div>
               </div>
 
               {/* The accepted estimate, when there is one (same four figures). */}
@@ -1268,6 +1310,19 @@ export function ProjectDetailPanel({ project, ownerName, activeTab, onRequestUpd
     </section>
   )
 }
+
+// The House Owner's project cards are a size more compact than the shared card:
+// 12px apart, 12px at the sides (20px above), a 40px round picture, the chips
+// closer under the header, no rule over the buttons and 28px buttons. Set here
+// on this one list, so every other card in the application stays as it is.
+const OWNER_PROJECT_CARD_SIZE = [
+  '[&_[data-card-grid]]:gap-3',
+  '[&_[data-card=list]]:px-3 [&_[data-card=list]]:pt-5 [&_[data-card=list]]:pb-3',
+  '[&_[data-card-part=avatar]]:h-10 [&_[data-card-part=avatar]]:w-10 [&_[data-card-part=avatar]]:rounded-full',
+  '[&_[data-card-part=body]]:mt-2 [&_[data-card-part=meta]]:-mt-1',
+  '[&_[data-card-part=footer]]:mt-2 [&_[data-card-part=footer]]:border-t-0 [&_[data-card-part=footer]]:pt-0',
+  '[&_[data-card-part=footer]_button]:h-7',
+].join(' ')
 
 /**
  * The Projects catalogue — one card per project, and only one.
@@ -1367,6 +1422,7 @@ export function ProjectListTable({
           shared CardGrid / ListCard). Turning a card to its Project Analysis
           shows the analysis in that card's body; the header and the actions
           stay where they are. */}
+      <div className={OWNER_PROJECT_CARD_SIZE}>
       <CardGrid testId="owner-project-cards">
         {entries.map(({ project, estimate }) => {
           const elapsed = scheduleWidth(project)
@@ -1574,6 +1630,7 @@ export function ProjectListTable({
           )
         })}
       </CardGrid>
+      </div>
 
       {convertMessage && <p className="rounded-xl border border-oc-line bg-oc-mint px-4 py-2.5 text-sm font-bold text-oc-deep">{convertMessage}</p>}
       {/* Only when the card itself is gone; otherwise the message is on the

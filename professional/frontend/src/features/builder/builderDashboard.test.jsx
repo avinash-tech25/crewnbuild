@@ -53,6 +53,12 @@ describe('Builder dashboard: home', () => {
       expect(screen.getByText('Welcome, Ravi Builders')).toBeInTheDocument()
       expect(screen.getByText('Total Projects')).toBeInTheDocument()
     }, FIND)
+    // Each figure's card carries its picture, as the Quick Actions do.
+    const picture = (label) => screen.getByText(label).closest('button').querySelector('img')?.getAttribute('src')
+    expect(picture('Total Projects')).toBe('/landing/owner-quick/construction.png')
+    expect(picture('Accepted Requests')).toBe('/landing/owner-quick/accepted-requests.svg')
+    expect(picture('Proposals Sent')).toBe('/landing/owner-quick/builder-plans.png')
+    expect(picture('Average Progress')).toBe('/landing/owner-quick/average-progress.svg')
   })
 })
 
