@@ -83,6 +83,8 @@ PROPERTY_STATUSES = (
 )
 # What a buyer browsing the market can see.
 PROPERTY_PUBLIC_STATUSES = (PROPERTY_STATUS_LISTED, PROPERTY_STATUS_UNDER_OFFER)
+# The listing kind the Buy search shows, in every locality (a constant, not a column).
+LISTING_TYPE_SALE = "SALE"
 # Which status may follow which; any other move is refused.
 PROPERTY_STATUS_TRANSITIONS = {
     PROPERTY_STATUS_DRAFT: (PROPERTY_STATUS_LISTED, PROPERTY_STATUS_WITHDRAWN),

@@ -3,19 +3,22 @@ answers unchanged, ids are UUIDs).
 
     /property-listings...                 a seller's listings, the buyer's browse and
                                           detail, the gallery and the status
+    /property-listings/search, /localities  the Buy search across every locality
+                                          (House Owner and Builder only)
     /property-listings/{id}/request(s)    a buyer's enquiry, and the seller's list of them
 
 Enquiries are answered through the existing /project-requests accept and reject.
 """
 
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import current_user
+from app.auth.dependencies import Principal, current_user, require_roles
 from app.database.session import get_db
-from app.modules.identity.models import User
+from app.modules.identity.models import ROLE_BUILDER, ROLE_OWNER, User
 from app.modules.property.schemas import (
     PropertyListingCreate,
     PropertyListingImagesUpdate,
@@ -23,13 +26,22 @@ from app.modules.property.schemas import (
     PropertyListingUpdate,
     PropertyRequestCreate,
 )
+from app.modules.property.search_repository import PropertySearchRepository
+from app.modules.property.search_service import PropertySearchService
 from app.modules.property.service import PropertyListingService
 
 router = APIRouter(tags=["Properties"])
 
+# Who reaches the Buy & Sell screens: the House Owner and the Builder.
+buy_search_roles = require_roles(ROLE_OWNER, ROLE_BUILDER)
+
 
 def get_property_listing_service(database: Session = Depends(get_db)) -> PropertyListingService:
     return PropertyListingService(database)
+
+
+def get_property_search_service(database: Session = Depends(get_db)) -> PropertySearchService:
+    return PropertySearchService(PropertySearchRepository(database))
 
 
 # ---- the seller ----
@@ -83,6 +95,31 @@ def browse_property_listings(
         bedrooms=bedrooms,
         user=user,
     )
+
+
+@router.get("/property-listings/search")
+def search_property_listings(
+    city: str | None = Query(default=None, max_length=120),
+    localities: list[str] | None = Query(default=None),
+    page: int = Query(default=1, ge=1, le=10_000),
+    principal: Principal = Depends(buy_search_roles),
+    service: PropertySearchService = Depends(get_property_search_service),
+) -> dict[str, Any]:
+    """The Buy search: listings for sale in any locality (one city, up to three
+    localities), never the caller's own; no address or seller contact on a card."""
+    return service.search(city=city, localities=localities, page=page, user=principal.user)
+
+
+@router.get("/property-listings/localities")
+def suggest_property_localities(
+    q: str | None = Query(default=None, max_length=60),
+    city: str | None = Query(default=None, max_length=120),
+    principal: Principal = Depends(buy_search_roles),
+    service: PropertySearchService = Depends(get_property_search_service),
+) -> list[dict[str, Any]]:
+    """Localities, pincodes and cities of listings for sale that match what the buyer
+    is typing (never a house, flat or plot number)."""
+    return service.localities(city=city, text=q, user=principal.user)
 
 
 @router.get("/property-listings/{listing_id}")
