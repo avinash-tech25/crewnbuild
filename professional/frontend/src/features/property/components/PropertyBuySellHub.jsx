@@ -36,8 +36,6 @@ import {
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { useProfileGate, useResumeGatedAction } from '../../../shared/hooks/useProfileGate.js'
 
-<<<<<<< Updated upstream
-=======
 // The House Owner's compact cards take the size of the House Owner's project cards
 // (OWNER_PROJECT_CARD_SIZE in OwnerProjectViews.jsx): the same gaps, padding, 40px
 // round photo, spacing and 28px buttons.
@@ -50,19 +48,6 @@ const COMPACT_CARD_SIZE = [
   '[&_[data-card-part=footer]_button]:h-7',
 ].join(' ')
 
-const FIELD_CLASS = 'h-10 rounded-xl border border-oc-line bg-white px-3 text-sm text-oc-ink outline-none transition placeholder:text-oc-faint focus:border-ocbrand-400 focus:ring-2 focus:ring-ocbrand-100'
-
-// A dropdown in the same style as the other pages' filters.
-function FilterSelect({ children, fieldClass = FIELD_CLASS, ...props }) {
-  return (
-    <span className="relative block min-w-0">
-      <select {...props} className={`${fieldClass} w-full appearance-none pe-9`}>{children}</select>
-      <ChevronDown className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-    </span>
-  )
-}
-
->>>>>>> Stashed changes
 // Which lifecycle moves are offered as a button, per status. The server owns the
 // rule; this only decides what is worth showing, and an illegal move it somehow
 // offered would still be refused there.
@@ -87,14 +72,11 @@ export default function PropertyBuySellHub({
   onTabChange,
   projects = [],
   defaultCountry = 'India',
-  // The House Owner's layout (the reference design): one row of roomier filters and
-  // the compact listing cards. The Builder's page omits it and is unchanged.
+  // The House Owner's layout (the reference design): the compact listing cards.
+  // The Builder's page omits it and is unchanged.
   compact = false,
 }) {
   const { t, td } = useLanguage()
-  const fieldClass = compact
-    ? 'h-12 rounded-2xl border border-oc-line bg-white px-4 text-sm text-oc-ink shadow-sm outline-none transition placeholder:text-oc-faint focus:border-ocbrand-400 focus:ring-2 focus:ring-ocbrand-100'
-    : FIELD_CLASS
   const { requireCompleteProfile } = useProfileGate()
   // The signed-in account, read from the store the rest of the app already
   // uses. Only used to hide the enquiry action on the seller's own listing;
@@ -312,94 +294,9 @@ export default function PropertyBuySellHub({
       </div>
 
       {/* ------------------------------------------------------------- BUY */}
-<<<<<<< Updated upstream
       {/* City, up to three localities, filters and results: BuySearchPanel. A card
           opens the same detail panel as before (openDetail). */}
       {activeTab === 'buy' && <BuySearchPanel onOpenListing={openDetail} />}
-=======
-      {activeTab === 'buy' && (
-        <div className="space-y-4">
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              // Enter searches straight away instead of waiting for the pause.
-              const search = searchInput.trim()
-              setFilters((current) => (current.search === search ? current : { ...current, search }))
-            }}
-            className={compact
-              ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]'
-              : 'grid gap-2 rounded-2xl border border-oc-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-5'}
-          >
-            <label className={compact ? 'relative' : 'relative lg:col-span-2'}>
-              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder={t('property.searchPh')}
-                aria-label={t('property.searchPh')}
-                className={`${fieldClass} w-full ${compact ? 'ps-10' : 'ps-9'}`}
-              />
-            </label>
-            <FilterSelect
-              fieldClass={fieldClass}
-              value={filters.propertyType}
-              onChange={(event) => setFilters((current) => ({ ...current, propertyType: event.target.value }))}
-              aria-label={t('property.type')}
-            >
-              <option value="">{t('property.filter.allTypes')}</option>
-              {feed.property_types.map((type) => (
-                <option key={type} value={type}>{t(`property.type.${type}`)}</option>
-              ))}
-            </FilterSelect>
-            <FilterSelect
-              fieldClass={fieldClass}
-              value={filters.city}
-              onChange={(event) => setFilters((current) => ({ ...current, city: event.target.value }))}
-              aria-label={t('property.form.cityPh')}
-            >
-              <option value="">{t('property.filter.allCities')}</option>
-              {/* City names as the sellers typed them. */}
-              {feed.cities.map((city) => (
-                <option key={city} value={city}>{td(city)}</option>
-              ))}
-            </FilterSelect>
-            <FilterSelect
-              fieldClass={fieldClass}
-              value={filters.bedrooms}
-              onChange={(event) => setFilters((current) => ({ ...current, bedrooms: event.target.value }))}
-              aria-label={t('property.bedrooms')}
-            >
-              <option value="">{t('property.filter.anyBhk')}</option>
-              {[1, 2, 3, 4, 5].map((count) => (
-                <option key={count} value={count}>{t('ui.owner.bhkPlus', { count })}</option>
-              ))}
-            </FilterSelect>
-          </form>
-
-          {loadingFeed ? (
-            <div className="grid place-items-center py-10 text-oc-muted">
-              <Loader2 className="h-5 w-5 animate-spin" />
-            </div>
-          ) : feed.listings.length ? (
-            /* The same card as Sell, so a property reads the same whether you
-               are browsing the market or managing your own. */
-            <>
-            <div className={compact ? COMPACT_CARD_SIZE : undefined}>
-            <CardGrid testId="property-feed-cards">
-              {feed.listings.map((listing) => (
-                <SellListingCard key={listing.id} listing={listing} browse compact={compact} onOpen={() => openDetail(listing)} />
-              ))}
-            </CardGrid>
-            </div>
-            <DisclaimerNote kind="property" className="mt-3" />
-            </>
-          ) : (
-            <EmptyState icon={Search} title={t('property.empty.noneTitle')} message={t('property.empty.noneMessage')} />
-          )}
-        </div>
-      )}
->>>>>>> Stashed changes
 
       {/* ------------------------------------------------------------ SELL */}
       {activeTab === 'sell' && (
