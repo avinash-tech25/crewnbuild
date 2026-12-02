@@ -13,7 +13,7 @@ Enquiries are answered through the existing /project-requests accept and reject.
 """
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
@@ -33,7 +33,7 @@ from app.modules.property.schemas import (
     PropertyRequestCreate,
 )
 from app.modules.property.search_repository import PropertySearchRepository
-from app.modules.property.search_service import PropertySearchService
+from app.modules.property.search_service import PropertySearchService, SearchFilters
 from app.modules.property.service import PropertyListingService
 
 router = APIRouter(tags=["Properties"])
@@ -112,12 +112,30 @@ def search_property_listings(
     city: str | None = Query(default=None, max_length=120),
     localities: list[str] | None = Query(default=None),
     page: int = Query(default=1, ge=1, le=10_000),
+    bhk: list[str] | None = Query(default=None, max_length=5),
+    min_price: float | None = Query(default=None, ge=0, le=999_999_999_999, allow_inf_nan=False),
+    max_price: float | None = Query(default=None, ge=0, le=999_999_999_999, allow_inf_nan=False),
+    property_type: str | None = Query(default=None, max_length=60),
+    furnishing: str | None = Query(default=None, max_length=60),
+    facing: str | None = Query(default=None, max_length=40),
+    sort: Literal["newest", "price_asc", "price_desc"] = Query(default="newest"),
     principal: Principal = Depends(buy_search_roles),
     service: PropertySearchService = Depends(get_property_search_service),
 ) -> dict[str, Any]:
     """The Buy search: listings for sale in any locality (one city, up to three
-    localities), never the caller's own; no address or seller contact on a card."""
-    return service.search(city=city, localities=localities, page=page, user=principal.user)
+    localities), never the caller's own; no address or seller contact on a card.
+    Optional filters: BHK (1, 2, 3, 4, 4+), price range, type, furnishing and facing;
+    newest first, or by price."""
+    filters = SearchFilters(
+        bhk=tuple(bhk or ()),
+        min_price=min_price,
+        max_price=max_price,
+        property_type=property_type,
+        furnishing=furnishing,
+        facing=facing,
+        sort=sort,
+    )
+    return service.search(city=city, localities=localities, page=page, user=principal.user, filters=filters)
 
 
 @router.get("/property-listings/localities")

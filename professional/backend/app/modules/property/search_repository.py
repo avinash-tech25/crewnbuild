@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, desc, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, asc, desc, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.modules.property.models import LISTING_TYPE_SALE, PROPERTY_PUBLIC_STATUSES, PropertyListing
@@ -56,6 +56,39 @@ class PropertySearchRepository:
             clauses.append(func.trim(PropertyListing.pincode) == locality)
         return statement.where(or_(*clauses))
 
+    @staticmethod
+    def filtered(
+        statement: ListingQuery,
+        *,
+        bedrooms: Sequence[int] = (),
+        bedrooms_above: int | None = None,
+        min_price: float | None = None,
+        max_price: float | None = None,
+        property_type: str | None = None,
+        furnishing: str | None = None,
+        facing: str | None = None,
+    ) -> ListingQuery:
+        """The Buy filters. Bedrooms match exactly, or above `bedrooms_above` (the "4+"
+        choice); a plot has no BHK, so any bedroom choice leaves plots out."""
+        if bedrooms or bedrooms_above is not None:
+            counts: list[ColumnElement[bool]] = []
+            if bedrooms:
+                counts.append(PropertyListing.bedrooms.in_(list(bedrooms)))
+            if bedrooms_above is not None:
+                counts.append(PropertyListing.bedrooms > bedrooms_above)
+            statement = statement.where(and_(or_(*counts), PropertyListing.property_type != "PLOT"))
+        if min_price is not None:
+            statement = statement.where(PropertyListing.price >= min_price)
+        if max_price is not None:
+            statement = statement.where(PropertyListing.price <= max_price)
+        if property_type:
+            statement = statement.where(PropertyListing.property_type == property_type)
+        if furnishing:
+            statement = statement.where(PropertyListing.furnishing == furnishing)
+        if facing:
+            statement = statement.where(PropertyListing.facing == facing)
+        return statement
+
     def cities(self, viewer_id: uuid.UUID) -> list[str]:
         statement = self.for_sale_to(viewer_id).with_only_columns(PropertyListing.city).distinct()
         return [value for value in self.database.scalars(statement) if value]
@@ -64,12 +97,21 @@ class PropertySearchRepository:
         counted = statement.with_only_columns(func.count(PropertyListing.id)).order_by(None)
         return int(self.database.scalar(counted) or 0)
 
-    def page(self, statement: ListingQuery, offset: int, limit: int) -> Sequence[PropertyListing]:
+    def page(self, statement: ListingQuery, offset: int, limit: int, sort: str = "newest") -> Sequence[PropertyListing]:
+        newest: tuple[Any, ...] = (
+            desc(PropertyListing.listed_at),
+            desc(PropertyListing.created_at),
+            desc(PropertyListing.id),
+        )
+        order: tuple[Any, ...]
+        if sort == "price_asc":
+            order = (asc(PropertyListing.price), *newest)
+        elif sort == "price_desc":
+            order = (desc(PropertyListing.price), *newest)
+        else:
+            order = newest
         return self.database.scalars(
-            statement.options(selectinload(PropertyListing.images))
-            .order_by(desc(PropertyListing.listed_at), desc(PropertyListing.created_at), desc(PropertyListing.id))
-            .offset(offset)
-            .limit(limit)
+            statement.options(selectinload(PropertyListing.images)).order_by(*order).offset(offset).limit(limit)
         ).all()
 
     def places_matching(

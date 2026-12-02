@@ -10,6 +10,7 @@ seller's street address.
 """
 
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import HTTPException
@@ -25,6 +26,11 @@ SUGGESTION_SCAN = 200
 MIN_QUERY_LENGTH = 2
 LOCALITY_MAX_LENGTH = 80
 TOO_MANY_LOCALITIES = f"Choose at most {MAX_LOCALITIES} localities"
+# The BHK choices: an exact count, or "4+" for more than four.
+BHK_CHOICES = {"1": 1, "2": 2, "3": 3, "4": 4}
+BHK_MORE = "4+"
+BAD_BHK = "Unknown BHK choice"
+BAD_PRICE_RANGE = "The minimum price is above the maximum price"
 
 ADDRESS_SPLIT = re.compile(r"[,\n;]+")
 HAS_DIGIT = re.compile(r"\d")
@@ -97,23 +103,72 @@ def search_card(listing: PropertyListing, localities: list[str]) -> dict[str, An
         "land_area": listing.land_area,
         "bedrooms": listing.bedrooms,
         "bathrooms": listing.bathrooms,
+        "furnishing": listing.furnishing,
+        "facing": listing.facing,
         "cover_image_url": listing.cover_image_url,
         "images": [{"id": image.id, "image_url": image.image_url} for image in images],
     }
+
+
+@dataclass(frozen=True)
+class SearchFilters:
+    bhk: tuple[str, ...] = ()
+    min_price: float | None = None
+    max_price: float | None = None
+    property_type: str | None = None
+    furnishing: str | None = None
+    facing: str | None = None
+    sort: str = "newest"
+
+
+def bedroom_choices(bhk: tuple[str, ...]) -> tuple[list[int], int | None]:
+    """The exact counts chosen, and 4 when "4+" (more than four) is chosen."""
+    exact: set[int] = set()
+    above: int | None = None
+    for raw in bhk:
+        choice = raw.strip()
+        if choice == BHK_MORE:
+            above = 4
+        elif choice in BHK_CHOICES:
+            exact.add(BHK_CHOICES[choice])
+        else:
+            raise HTTPException(status_code=422, detail=BAD_BHK)
+    return sorted(exact), above
 
 
 class PropertySearchService:
     def __init__(self, repository: PropertySearchRepository) -> None:
         self.repository = repository
 
-    def search(self, city: str | None, localities: list[str] | None, page: int, user: User) -> dict[str, Any]:
+    def search(
+        self,
+        city: str | None,
+        localities: list[str] | None,
+        page: int,
+        user: User,
+        filters: SearchFilters | None = None,
+    ) -> dict[str, Any]:
+        chosen = filters or SearchFilters()
         wanted_city = clean_text(city)
         wanted = clean_localities(localities)
-        statement = self.repository.matching_any(
+        exact, above = bedroom_choices(chosen.bhk)
+        if chosen.min_price is not None and chosen.max_price is not None and chosen.min_price > chosen.max_price:
+            raise HTTPException(status_code=422, detail=BAD_PRICE_RANGE)
+        located = self.repository.matching_any(
             self.repository.in_city(self.repository.for_sale_to(user.id), wanted_city), wanted
         )
+        statement = self.repository.filtered(
+            located,
+            bedrooms=exact,
+            bedrooms_above=above,
+            min_price=chosen.min_price,
+            max_price=chosen.max_price,
+            property_type=clean_text(chosen.property_type) or None,
+            furnishing=clean_text(chosen.furnishing) or None,
+            facing=clean_text(chosen.facing) or None,
+        )
         total = self.repository.count(statement)
-        listings = self.repository.page(statement, offset=(page - 1) * PAGE_SIZE, limit=PAGE_SIZE)
+        listings = self.repository.page(statement, offset=(page - 1) * PAGE_SIZE, limit=PAGE_SIZE, sort=chosen.sort)
         cities: dict[str, str] = {}
         for value in self.repository.cities(user.id):
             cities.setdefault(clean_text(value).casefold(), clean_text(value))
