@@ -35,15 +35,15 @@ const listing = (n, extra = {}) => ({
 describe('Buy & Sell cards', () => {
   it('lists the published properties as uniform cards', async () => {
     installFakeServer(ownerDashboardServer({
-      'GET /property-listings': { data: { property_types: [], cities: [], listings: [
+      'GET /property-listings/search': { data: { total: 2, page: 1, page_size: 24, cities: [], listings: [
         listing(1),
         listing(2, { title: 'A very long listing title that would otherwise push the card wider than the others', is_negotiable: true }),
       ] } },
     }))
-    renderApp('/owner/buy-sell', { auth: signedInAs(OWNER) })
+    renderApp('/owner/buy-sell?searched=1', { auth: signedInAs(OWNER) })
     const cards = expectUniformCards(await screen.findByTestId('property-feed-cards', {}, FIND))
     expect(cards).toHaveLength(2)
-    cards.forEach((card) => expect(within(card).getByRole('button', { name: /View Details/ })).toBeInTheDocument())
+    cards.forEach((card) => expect(within(card).getByRole('button', { name: /Get Owner Details/ })).toBeInTheDocument())
   })
 
   it("lists the seller's own properties as uniform cards with their status", async () => {
@@ -67,10 +67,10 @@ describe('Buy & Sell cards', () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
     const first = listing(1)
     installFakeServer(ownerDashboardServer({
-      'GET /property-listings': { data: { property_types: [], cities: [], listings: [first, listing(2)] } },
+      'GET /property-listings/search': { data: { total: 2, cities: [], listings: [first, listing(2)] } },
       [`GET /property-listings/${first.id}`]: { data: { ...first, images: [] } },
     }))
-    renderApp('/owner/buy-sell', { auth: signedInAs(OWNER) })
+    renderApp('/owner/buy-sell?searched=1', { auth: signedInAs(OWNER) })
     const cards = expectUniformCards(await screen.findByTestId('property-feed-cards', {}, FIND))
     cards.forEach((card, index) => {
       const id = within(card).getByTestId('property-id')
@@ -88,7 +88,8 @@ describe('Buy & Sell cards', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     // The detail panel shows the same ID, wrapping rather than cut.
-    await user.click(within(cards[0]).getByRole('button', { name: /View Details/ }))
+    // The card's title is its keyboard target and opens the same detail panel.
+    await user.click(within(cards[0]).getByRole('button', { name: 'Listing 1' }))
     const dialog = await screen.findByRole('dialog', {}, FIND)
     const detailId = within(dialog).getByTestId('property-id')
     expect(within(detailId).getByTitle('BY-03EDEUJH1')).toHaveClass('break-all')
@@ -112,9 +113,9 @@ describe('Buy & Sell cards', () => {
 
   it('shows no Property ID for a listing the API returned without one', async () => {
     installFakeServer(ownerDashboardServer({
-      'GET /property-listings': { data: { property_types: [], cities: [], listings: [listing(1, { reference_code: undefined, property_reference: undefined })] } },
+      'GET /property-listings/search': { data: { total: 1, cities: [], listings: [listing(1, { reference_code: undefined, property_reference: undefined })] } },
     }))
-    renderApp('/owner/buy-sell', { auth: signedInAs(OWNER) })
+    renderApp('/owner/buy-sell?searched=1', { auth: signedInAs(OWNER) })
     const cards = await screen.findByTestId('property-feed-cards', {}, FIND)
     expect(within(cards).queryByTestId('property-id')).not.toBeInTheDocument()
   })

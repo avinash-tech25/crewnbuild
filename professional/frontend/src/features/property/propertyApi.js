@@ -35,8 +35,25 @@ export const propertyApi = baseApi.injectEndpoints({
       query: ({ listingId, offerAmount }) => ({ url: `/property-listings/${listingId}/request`, method: 'POST', data: { offer_amount: offerAmount } }),
     }),
     listingEnquiries: build.query({ query: (listingId) => ({ url: `/property-listings/${listingId}/requests` }) }),
+    // The Buy search. The argument stays a plain object (RTK keys its cache on it); the
+    // repeated `localities` and `bhk` words are written here, as FastAPI reads them.
+    propertySearch: build.query({ query: (filters) => ({ url: '/property-listings/search', params: searchParams(filters) }) }),
+    propertyLocalities: build.query({ query: ({ text, city }) => ({ url: '/property-listings/localities', params: searchParams({ q: text, city }) }) }),
+    propertyOwnerContact: build.mutation({
+      query: ({ listingId, phone }) => ({ url: `/property-listings/${listingId}/owner-contact`, method: 'POST', data: { phone } }),
+    }),
   }),
 })
+
+/** Query words from an object: arrays become repeated words, blanks are left out. */
+function searchParams(values = {}) {
+  const params = new URLSearchParams()
+  for (const [name, value] of Object.entries(values)) {
+    const list = Array.isArray(value) ? value : [value]
+    for (const item of list) if (item !== undefined && item !== null && item !== '') params.append(name, String(item))
+  }
+  return params
+}
 
 const { endpoints } = propertyApi
 
@@ -72,3 +89,17 @@ export function sendPropertyRequest(listingId, offerAmount) {
 
 /** Enquiries on one of the caller's own listings. */
 export const fetchPropertyListingRequests = (listingId) => runQuery(endpoints.listingEnquiries, listingId)
+
+/**
+ * The Buy search: listings for sale in any locality, never the caller's own. A card
+ * carries no street address and no seller contact.
+ * `{ city, localities: [], bhk: [], min_price, max_price, property_type, furnishing, facing, sort, page }`
+ */
+export const searchPropertyListings = (filters = {}) => runQuery(endpoints.propertySearch, filters)
+/** Locality suggestions while the buyer types (at least two characters). */
+export const suggestPropertyLocalities = (text, city = '') => runQuery(endpoints.propertyLocalities, { text, city })
+/**
+ * The seller's phone, once the buyer confirms the mobile number on their own account.
+ * Rate limited and recorded on the server; the number is never on a list or a card.
+ */
+export const revealOwnerContact = (listingId, phone) => runMutation(endpoints.propertyOwnerContact, { listingId, phone })
