@@ -1313,6 +1313,7 @@ export default function HomeownerDashboard() {
             onTabChange={setBuySellTab}
             projects={projectList}
             defaultCountry={user?.country_of_residence || 'India'}
+            compact
           />
         )}
 

@@ -119,4 +119,29 @@ describe('Buy & Sell cards', () => {
     const cards = await screen.findByTestId('property-feed-cards', {}, FIND)
     expect(within(cards).queryByTestId('property-id')).not.toBeInTheDocument()
   })
+
+  it("gives the House Owner's own cards Add photos beside View & Manage, opening the same panel; market cards have none", async () => {
+    const user = userEvent.setup()
+    installFakeServer(ownerDashboardServer({
+      'GET /property-listings': { data: { property_types: [], cities: [], listings: [listing(3)] } },
+      'GET /property-listings/mine': { data: [listing(1, { is_mine: true, seller_id: OWNER.id })] },
+    }))
+    renderApp('/owner/buy-sell?tab=sell', { auth: signedInAs(OWNER) })
+    const [card] = expectUniformCards(await screen.findByTestId('property-my-cards', {}, FIND))
+    // The compact layout: the photo sits in the header beside the title.
+    expect(card.querySelector('[data-card-part="header"] > [data-card-part="avatar"]')).not.toBeNull()
+    expect(within(card).getByText('Bengaluru - 560038')).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: /Add photos/ }))
+    expect(await screen.findByRole('dialog', {}, FIND)).toBeInTheDocument()
+  })
+
+  it('shows market cards with View Details only (no Add photos) in the compact layout', async () => {
+    installFakeServer(ownerDashboardServer({
+      'GET /property-listings': { data: { property_types: [], cities: [], listings: [listing(1)] } },
+    }))
+    renderApp('/owner/buy-sell', { auth: signedInAs(OWNER) })
+    const [card] = expectUniformCards(await screen.findByTestId('property-feed-cards', {}, FIND))
+    expect(within(card).getByRole('button', { name: /View Details/ })).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: /Add photos/ })).toBeNull()
+  })
 })

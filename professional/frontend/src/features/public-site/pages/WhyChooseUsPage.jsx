@@ -2,8 +2,6 @@ import { Check, Minus } from 'lucide-react'
 import SiteLayout from '../components/SiteLayout.jsx'
 import PageHero from '../components/site/PageHero.jsx'
 import WhyUsSection from '../components/site/WhyUsSection.jsx'
-import StatsSection from '../components/site/StatsSection.jsx'
-import TestimonialsSection from '../components/site/TestimonialsSection.jsx'
 import CTASection from '../components/site/CTASection.jsx'
 import { Container, Reveal, SectionHeading } from '../components/site/ui.jsx'
 import { IMG } from '../components/site/data.js'
@@ -81,8 +79,6 @@ export default function WhyChooseUs() {
         </Container>
       </section>
 
-      <StatsSection />
-      <TestimonialsSection limit={3} />
       <CTASection />
     </SiteLayout>
   )

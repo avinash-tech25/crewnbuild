@@ -1,7 +1,6 @@
 import { CheckCircle2, Compass, Handshake, Leaf, Target } from 'lucide-react'
 import SiteLayout from '../components/SiteLayout.jsx'
 import PageHero from '../components/site/PageHero.jsx'
-import StatsSection from '../components/site/StatsSection.jsx'
 import TeamSection from '../components/site/TeamSection.jsx'
 import CTASection from '../components/site/CTASection.jsx'
 import { Container, Eyebrow, Reveal, SectionHeading, SmartImage } from '../components/site/ui.jsx'
@@ -109,7 +108,6 @@ export default function About() {
         </Container>
       </section>
 
-      <StatsSection />
       <TeamSection />
       <CTASection />
     </SiteLayout>

@@ -54,6 +54,57 @@ afterEach(() => {
   setCsrfToken('')
 })
 
+describe('the invitation above the bubble', () => {
+  const INVITE = 'Need help with your project? Talk to our agent!'
+
+  it('appears above the bubble, and its close button hides only the message for this tab', async () => {
+    installFakeServer({ ...WELCOME })
+    const { unmount } = renderApp('/legal', { auth: signedOut })
+    await bubble()
+    const message = await screen.findByRole('button', { name: INVITE }, FIND)
+    // Anchored to the bubble's corner, narrower than a phone screen.
+    const box = message.closest('.fixed')
+    for (const name of ['bottom-[100px]', 'end-7', 'max-sm:bottom-[86px]', 'max-sm:end-4', 'max-w-[min(210px,calc(100vw-2rem))]', 'animate-fadeUp']) {
+      expect(box.classList.contains(name)).toBe(true)
+    }
+    // The bubble keeps bouncing, except for reduced motion.
+    const bouncing = message.parentElement
+    expect(bouncing.classList.contains('animate-[floaty_1.6s_ease-in-out_infinite]')).toBe(true)
+    expect(bouncing.classList.contains('motion-reduce:animate-none')).toBe(true)
+    // The same amber as the header's Get started button.
+    expect(bouncing.classList.contains('bg-oc-amber')).toBe(true)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Dismiss message' }))
+    expect(screen.queryByRole('button', { name: INVITE })).not.toBeInTheDocument()
+    expect(await bubble()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('dialog', { name: 'Viswa' })).not.toBeInTheDocument()
+
+    // Not shown again in the same tab.
+    unmount()
+    renderApp('/legal', { auth: signedOut })
+    await bubble()
+    await new Promise((resolve) => { setTimeout(resolve, 1800) })
+    expect(screen.queryByRole('button', { name: INVITE })).not.toBeInTheDocument()
+  })
+
+  it('opens the existing chat when the message is clicked', async () => {
+    installFakeServer({ ...WELCOME })
+    renderApp('/legal', { auth: signedOut })
+    await userEvent.setup().click(await screen.findByRole('button', { name: INVITE }, FIND))
+    expect(await panel()).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: INVITE })).not.toBeInTheDocument()
+  })
+
+  it('goes away when the chat is opened from the bubble', async () => {
+    installFakeServer({ ...WELCOME })
+    renderApp('/legal', { auth: signedOut })
+    await screen.findByRole('button', { name: INVITE }, FIND)
+    await userEvent.setup().click(await bubble())
+    expect(await panel()).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: INVITE })).not.toBeInTheDocument()
+  })
+})
+
 describe('where Viswa shows', () => {
   it('shows the bubble to a visitor on a public page, and loads the chat only when opened', async () => {
     installFakeServer({ ...WELCOME })

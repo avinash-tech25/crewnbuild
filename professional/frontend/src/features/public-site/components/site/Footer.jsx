@@ -11,7 +11,6 @@ const COLUMNS = [
       { labelKey: 'site.footer.link.about', to: '/about' },
       { labelKey: 'site.footer.link.projects', to: '/projects' },
       { labelKey: 'site.footer.link.why', to: '/why-us' },
-      { labelKey: 'site.footer.link.testimonials', to: '/testimonials' },
       { labelKey: 'site.footer.link.contact', to: '/contact' },
     ],
   },

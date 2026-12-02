@@ -8,7 +8,7 @@
  * (and the card) opens the same detail panel as before, where Edit, the status
  * moves and Delete live -- nothing about what they do has changed.
  */
-import { Bath, BedDouble, Camera, Compass, Eye, Home, Layers, Maximize2, Plus, Sofa, SlidersHorizontal } from 'lucide-react'
+import { Bath, BedDouble, Camera, Compass, Eye, Home, ImagePlus, Layers, MapPin, Maximize2, Plus, Sofa, SlidersHorizontal } from 'lucide-react'
 import { SmartImage } from '../../../shared/ui/ui.jsx'
 import { CardAvatar, CardChip, CardStatus, ListCard, cardButtonClass } from '../../../shared/ui/ListCard.jsx'
 import { statusLabel } from '../../../shared/dashboard/StatusPill.jsx'
@@ -24,7 +24,16 @@ const SHOWN_STATUSES = ['draft', 'under_offer', 'sold', 'withdrawn']
 // `browse`: the same card for a listing on the Buy tab -- no status badge
 // (every listing there is live) and one View Details button, since only the
 // seller can manage a listing.
-export default function SellListingCard({ listing, onOpen, browse = false }) {
+// `compact`: the House Owner's layout (the reference design) -- the photo large on the
+// left beside the title, place and chips, then price, type and Property ID, then the
+// buttons. The same values and the same panel; without it the card is unchanged.
+export default function SellListingCard({ listing, onOpen, browse = false, compact = false }) {
+  if (compact) return <CompactListingCard listing={listing} onOpen={onOpen} browse={browse} />
+  return <ListingCard listing={listing} onOpen={onOpen} browse={browse} />
+}
+
+// Every value a listing card shows, read once from the listing.
+function useListingFacts(listing, maxFacts) {
   const { t, td } = useLanguage()
   const cover = listing.cover_image_url || listing.images?.[0]?.image_url || ''
   const photoCount = listing.images?.length || (cover ? 1 : 0)
@@ -44,10 +53,13 @@ export default function SellListingCard({ listing, onOpen, browse = false }) {
     listing.facing ? { key: 'facing', icon: Compass, text: facingLabel(t, listing.facing, td) } : null,
     listing.furnishing ? { key: 'furnishing', icon: Sofa, text: codeLabel(t, 'property.furnishing', listing.furnishing, td) } : null,
     Number(listing.floors) > 0 ? { key: 'floors', icon: Layers, text: `${listing.floors} ${t('property.floors')}` } : null,
-  ].filter(Boolean).slice(0, 3)
+  ].filter(Boolean).slice(0, maxFacts)
+  return { t, td, cover, photoCount, status, place, facts, title: td(listing.title) }
+}
 
+function ListingCard({ listing, onOpen, browse }) {
+  const { t, td, cover, photoCount, status, place, facts, title } = useListingFacts(listing, 3)
   const open = (event) => { event.stopPropagation(); onOpen?.() }
-  const title = td(listing.title)
 
   return (
     <ListCard
@@ -103,5 +115,81 @@ export default function SellListingCard({ listing, onOpen, browse = false }) {
         )}
       </div>
     </ListCard>
+  )
+}
+
+// The compact card, with the anatomy every list card has (data-card / data-card-part,
+// full width, no set height), so it stays uniform with its neighbours. Like ListCard,
+// a click anywhere opens it except on a button inside, and the title is the keyboard
+// and screen-reader target.
+function CompactListingCard({ listing, onOpen, browse }) {
+  const { t, td, cover, photoCount, status, place, facts, title } = useListingFacts(listing, 4)
+  const open = (event) => { event.stopPropagation(); onOpen?.() }
+  const chips = [
+    !browse && SHOWN_STATUSES.includes(status) && <CardStatus key="status" status={status}>{statusLabel(listing.status, t)}</CardStatus>,
+    <CardChip key="listing" tone="green">{codeLabel(t, 'property.listing', listing.listing_type, td) || t('property.listing.SALE')}</CardChip>,
+    listing.is_negotiable && <CardChip key="negotiable" tone="amber">{t('property.negotiable')}</CardChip>,
+    ...facts.map((fact) => <CardChip key={fact.key} icon={fact.icon}>{fact.text}</CardChip>),
+    photoCount > 0 && <CardChip key="photos" icon={Camera}>{t(photoCount === 1 ? 'property.photosCountOne' : 'property.photosCount', { count: photoCount })}</CardChip>,
+  ].filter(Boolean)
+
+  return (
+    <article
+      data-card="list"
+      aria-label={title}
+      onClick={onOpen ? (event) => { if (!event.target.closest('button, a, input, select, textarea, label')) onOpen(event) } : undefined}
+      className={`list-card flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-oc-line bg-white p-4 shadow-ocsoft ${onOpen ? 'cursor-pointer' : ''}`}
+    >
+      <header data-card-part="header" className="flex min-w-0 items-start gap-3">
+        <span data-card-part="avatar" className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-oc-line bg-oc-mint text-oc-green">
+          {cover
+            ? <SmartImage src={imageUrl(cover)} alt={title} className="h-full w-full object-cover" />
+            : <Home className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-[15px] font-extrabold leading-snug text-oc-ink" title={title}>
+            <button
+              type="button"
+              onClick={onOpen}
+              className="max-w-full truncate rounded text-start align-top focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oc-green focus-visible:ring-offset-2"
+            >
+              {title}
+            </button>
+          </h3>
+          {place && (
+            <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-oc-muted" title={place}>
+              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{place}</span>
+            </p>
+          )}
+          {/* One line, as on the project cards; a chip that does not fit is cut, its full text on hover. */}
+          <div data-card-part="chips" className="mt-1.5 flex min-w-0 flex-nowrap gap-1.5 overflow-hidden">{chips}</div>
+        </div>
+      </header>
+
+      <div data-card-part="body" className="mt-3 flex min-w-0 flex-col gap-1.5">
+        <dl className="grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+          <dt className="truncate font-semibold text-oc-muted">{t('property.price')}</dt>
+          <dd className="truncate text-end text-sm font-extrabold text-oc-ink">{formatMoney(listing.price, listing.country)}</dd>
+          <dt className="truncate font-semibold text-oc-muted">{t('property.type')}</dt>
+          <dd className="truncate text-end font-bold text-oc-ink">{codeLabel(t, 'property.type', listing.property_type, td) || t('property.property')}</dd>
+        </dl>
+        <PropertyId reference={listing.property_reference} />
+      </div>
+
+      <footer data-card-part="footer" className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-oc-line pt-3">
+        {/* The seller's own listing: photos are added in the panel's Edit, as before. */}
+        {!browse && (
+          <button type="button" onClick={open} className={`${cardButtonClass('secondary')} border-0 bg-oc-mint text-oc-green hover:bg-ocbrand-100`}>
+            <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" /> <Plus className="-me-1 h-3 w-3" aria-hidden="true" />{t('property.addPhotos')}
+          </button>
+        )}
+        <button type="button" onClick={open} className={`${cardButtonClass('secondary')} ms-auto border-oc-green/40 text-oc-green hover:bg-oc-mint`}>
+          {browse
+            ? <><Eye className="h-3.5 w-3.5" aria-hidden="true" /> {t('property.viewDetails')}</>
+            : <><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" /> {t('property.viewManage')}</>}
+        </button>
+      </footer>
+    </article>
   )
 }
