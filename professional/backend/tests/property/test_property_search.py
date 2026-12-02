@@ -244,7 +244,8 @@ def test_a_chip_with_a_pincode_finds_the_listings_in_that_pincode(client: TestCl
     buyer = owner(client, database, "buyer@example.in", "9876500009")
     assert titles(search(buyer, localities=["Kothaguda"])) == []
     found = search(buyer, city="Hyderabad", localities=["Kothaguda|500084"])
-    assert titles(found) == ["3 BHK villa"] and found.json()["listings"][0]["locality"] == "Kothaguda"
+    # The card shows the listing's own place, found by the shared pincode.
+    assert titles(found) == ["3 BHK villa"] and found.json()["listings"][0]["locality"] == "Kondapur"
     # By name or by pincode, each chip on its own.
     assert titles(search(buyer, localities=["Kothaguda|500084", "Madhapur"])) == ["2 BHK flat", "3 BHK villa"]
     # Something that is not a pincode after the bar is part of the name.
@@ -361,3 +362,71 @@ def test_india_post_district_names_are_found_under_their_city(client: TestClient
     assert titles(search(buyer, city="Bengaluru")) == ["Whitefield flat"]
     assert titles(search(buyer, city="Delhi", localities=["Dwarka"])) == ["Dwarka flat"]
     assert titles(search(buyer, city="Mumbai")) == []  # Thane is its own city
+
+
+# The pincode is the key: the seller picks a postal branch, the buyer a city and a place
+# (branch name with its pincode); city names only help.
+KARIMNAGAR = {**MADHAPUR, "title": "Karimnagar house", "city": "Karimnagar", "pincode": "505405",
+              "address": "Mukarampura, Karimnagar, Telangana"}  # fmt: skip
+
+
+def cards(answer: Any) -> list[tuple[str, str | None, str | None]]:
+    assert answer.status_code == 200, answer.text
+    return [(card["title"], card["locality"], card["pincode"]) for card in answer.json()["listings"]]
+
+
+@pytest.fixture
+def branches(client: TestClient, database: Session) -> Person:
+    """Listings saved the way the sell form saves them; returns another user, the buyer."""
+    seller = owner(client, database)
+    listed(seller, GACHIBOWLI)  # branch Gachibowli, City "Hyderabad City"
+    listed(seller, GACHIBOWLI, title="Manuu flat", address="Manuu, K.V.Rangareddy, Telangana")  # newer
+    # The seller's own address, City changed by hand (or left as Hyderabad).
+    listed(seller, GACHIBOWLI, title="Own address flat", city="Narsingi", address="Flat 7, Lake View Towers")
+    listed(seller, GACHIBOWLI, title="Hyderabad typed flat", city="Hyderabad", address="Villa 3, Green Meadows")
+    listed(seller, KARIMNAGAR)
+    listed(seller, MADHAPUR)
+    return owner(client, database, "buyer@example.in", "9876500009")
+
+
+def test_case_a_the_branch_and_its_pincode_find_the_listing(branches: Person) -> None:
+    found = cards(search(branches, city="Hyderabad", localities=["Gachibowli|500032"]))
+    assert ("Gachibowli flat", "Gachibowli", "500032") in found
+
+
+def test_case_b_the_same_pincode_finds_other_branches_with_the_named_one_first(branches: Person) -> None:
+    found = cards(search(branches, city="Hyderabad", localities=["Gachibowli|500032"]))
+    assert found[0] == ("Gachibowli flat", "Gachibowli", "500032")
+    # Each card shows its own place, not the chip's name.
+    assert ("Manuu flat", "Manuu", "500032") in found
+    # Without the pincode, a name keeps to the place and the city.
+    assert titles(search(branches, city="Hyderabad", localities=["Gachibowli"])) == ["Gachibowli flat"]
+
+
+def test_case_c_an_own_address_or_a_changed_city_is_still_found_by_pincode(branches: Person) -> None:
+    found = cards(search(branches, city="Hyderabad", localities=["Gachibowli|500032"]))
+    assert ("Own address flat", "Lake View Towers", "500032") in found
+    assert ("Hyderabad typed flat", "Green Meadows", "500032") in found
+    assert len(found) == 4
+
+
+def test_case_d_karimnagar_by_its_place_and_by_the_city_alone(branches: Person, india_post: FakeIndiaPost) -> None:
+    assert titles(search(branches, city="Karimnagar", localities=["Mukarampura|505405"])) == ["Karimnagar house"]
+    assert titles(search(branches, city="Karimnagar")) == ["Karimnagar house"]
+    india_post.offices["muka"] = [office("Mukarampura", "Karimnagar", "Telangana", "505001", "Karimnagar")]
+    offered = branches.get("/property-listings/localities", params={"q": "muka", "city": "Karimnagar"})
+    assert [(row["locality"], row["pincode"]) for row in offered.json()["suggestions"]] == [
+        ("Mukarampura", "505405"), ("Mukarampura", "505001"),
+    ]  # fmt: skip
+
+
+def test_case_e_a_hyderabad_pincode_with_another_city_or_state_finds_nothing_there(branches: Person) -> None:
+    for city in ("Chennai", "Bengaluru"):
+        assert titles(search(branches, city=city, localities=["Gachibowli|500032"])) == [], city
+
+
+def test_case_f_up_to_three_places_match_any(branches: Person) -> None:
+    three = ["Gachibowli|500032", "Mukarampura|505405", "Madhapur|500081"]
+    assert len(titles(search(branches, localities=three))) == 6
+    in_hyderabad = titles(search(branches, city="Hyderabad", localities=three))
+    assert len(in_hyderabad) == 5 and "Karimnagar house" not in in_hyderabad

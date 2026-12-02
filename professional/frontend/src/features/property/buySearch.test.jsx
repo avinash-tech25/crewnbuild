@@ -152,7 +152,7 @@ describe('Buy search', () => {
     // The card: price, price per sq ft (6,000,000 / 1,200 = 5,000), area, BHK, baths, type, ID.
     const [first] = within(cards).getAllByRole('article')
     expect(first).toHaveTextContent('Flat 1')
-    expect(first).toHaveTextContent('Madhapur, Hyderabad')
+    expect(first).toHaveTextContent('Madhapur, Hyderabad 500081')
     expect(first).toHaveTextContent(/5,000\s*\/ sq ft/)
     expect(first).toHaveTextContent('1,200 sq ft')
     expect(first).toHaveTextContent('2 BHK')
@@ -298,6 +298,17 @@ describe('Buy search', () => {
     expect(await screen.findByTestId('india-post-note', {}, FIND))
       .toHaveTextContent('Showing places from listed properties only. More places could not be loaded just now.')
     expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(1)
+  })
+
+  it('shows each card with its own place, its city under one name, and its pincode', async () => {
+    server({}, { listings: [card(1, { title: 'Manuu flat', locality: 'Manuu', city: 'Hyderabad City', pincode: '500032' }), card(2, { locality: null, pincode: null })] })
+    renderApp('/owner/buy-sell?searched=1&city=Hyderabad&loc=Gachibowli%7C500032', { auth: signedInAs(OWNER) })
+    const cards = await screen.findByTestId('property-feed-cards', {}, FIND)
+    const [manuu, bare] = within(cards).getAllByRole('article')
+    expect(manuu).toHaveTextContent('Manuu, Hyderabad 500032')
+    expect(manuu).not.toHaveTextContent('Hyderabad City')
+    expect(bare).toHaveTextContent('Hyderabad')
+    expect(bare).not.toHaveTextContent('null')
   })
 
   it('reads a chip with a pincode from the address', async () => {

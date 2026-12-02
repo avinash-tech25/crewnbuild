@@ -96,14 +96,18 @@ def clean_localities(localities: list[str] | None) -> list[Locality]:
 
 
 def matched_locality(listing: PropertyListing, localities: list[Locality]) -> str | None:
-    """The chip the listing matched, else the first place its address names."""
+    """The chip whose place the listing's address names; else the first place its own
+    address names (a listing found by pincode alone shows its own branch: Manuu, not
+    the chosen Gachibowli); else the chip whose pincode it shares."""
     address = (listing.address or "").casefold()
     listing_pincode = (listing.pincode or "").strip()
-    for name, pincode in localities:
-        if name.casefold() in address or name == listing_pincode or (pincode and pincode == listing_pincode):
+    for name, _pincode in localities:
+        if name.casefold() in address or name == listing_pincode:
             return name
     parts = locality_parts(listing.address, listing.city, listing.state)
-    return parts[0] if parts else None
+    if parts:
+        return parts[0]
+    return next((name for name, pincode in localities if pincode and pincode == listing_pincode), None)
 
 
 def search_card(listing: PropertyListing, localities: list[Locality]) -> dict[str, Any]:
@@ -162,11 +166,11 @@ def bedroom_choices(bhk: tuple[str, ...]) -> tuple[list[int], int | None]:
 
 
 def post_office_suggestions(
-    offices: list[dict[str, str]], city: str, state: str, taken: set[str]
+    offices: list[dict[str, str]], city: str, state: str, taken: set[tuple[str, str]]
 ) -> list[tuple[bool, dict[str, Any]]]:
     """India Post offices as suggestions: in the city's state (when known), and in the
-    city's own districts when any of them are; never a name with a digit, never one a
-    listing already offered."""
+    city's own districts when any of them are; never a name with a digit, never a
+    (name, pincode) already offered: the same name under another pincode is another place."""
     if state:
         offices = [office for office in offices if city_key(office["state"]) == city_key(state)]
     districts = city_districts(city)
@@ -182,9 +186,10 @@ def post_office_suggestions(
     suggestions: list[tuple[bool, dict[str, Any]]] = []
     for office in offices:
         name = clean_text(office["name"])
-        if not name or HAS_DIGIT.search(name) or name.casefold() in taken:
+        key = (name.casefold(), office["pincode"])
+        if not name or HAS_DIGIT.search(name) or key in taken:
             continue
-        taken.add(name.casefold())
+        taken.add(key)
         place_city = canonical_city(city) or office["district"]
         suggestions.append(
             (
@@ -232,7 +237,14 @@ class PropertySearchService:
             facing=clean_text(chosen.facing) or None,
         )
         total = self.repository.count(statement)
-        listings = self.repository.page(statement, offset=(page - 1) * PAGE_SIZE, limit=PAGE_SIZE, sort=chosen.sort)
+        # With places chosen, the newest order puts listings in the named place first.
+        listings = self.repository.page(
+            statement,
+            offset=(page - 1) * PAGE_SIZE,
+            limit=PAGE_SIZE,
+            sort=chosen.sort,
+            first=self.repository.named(wanted) if wanted else None,
+        )
         cities: dict[str, str] = {}
         for value in self.repository.cities(user.id):
             cities.setdefault(clean_text(value).casefold(), clean_text(value))
@@ -285,7 +297,7 @@ class PropertySearchService:
         if offices is None:
             return {"suggestions": suggestions, "india_post": "unavailable"}
         state = city_state(chosen_city) or (self.repository.state_of_city(user.id, chosen_city) if chosen_city else "")
-        taken = {suggestion["locality"].casefold() for suggestion in suggestions}
+        taken = {(suggestion["locality"].casefold(), suggestion["pincode"] or "") for suggestion in suggestions}
         extra = post_office_suggestions(offices, chosen_city, state, taken)
         extra.sort(
             key=lambda item: (not item[1]["locality"].casefold().startswith(wanted), item[1]["label"].casefold())

@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, and_, asc, desc, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, asc, case, desc, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.modules.property.city_names import city_keys, city_state, other_city_keys
@@ -56,6 +56,17 @@ class PropertySearchRepository:
         clause = cls.city_clause(city)
         return statement if clause is None else statement.where(clause)
 
+    @staticmethod
+    def named(localities: Sequence[tuple[str, str | None]]) -> ColumnElement[bool]:
+        """A chip's name appears in the listing's address or city, or is its pincode."""
+        names: list[ColumnElement[bool]] = []
+        for name, _pincode in localities:
+            pattern = like_pattern(name)
+            names.append(PropertyListing.address.ilike(pattern, escape="\\"))
+            names.append(PropertyListing.city.ilike(pattern, escape="\\"))
+            names.append(func.trim(PropertyListing.pincode) == name)
+        return or_(*names)
+
     @classmethod
     def located(
         cls, statement: ListingQuery, city: str | None, localities: Sequence[tuple[str, str | None]]
@@ -72,13 +83,8 @@ class PropertySearchRepository:
         in_place = cls.city_clause(city)
         if not localities:
             return statement if in_place is None else statement.where(in_place)
-        names: list[ColumnElement[bool]] = []
-        for name, _pincode in localities:
-            pattern = like_pattern(name)
-            names.append(PropertyListing.address.ilike(pattern, escape="\\"))
-            names.append(PropertyListing.city.ilike(pattern, escape="\\"))
-            names.append(func.trim(PropertyListing.pincode) == name)
-        by_name = or_(*names) if in_place is None else and_(in_place, or_(*names))
+        named = cls.named(localities)
+        by_name = named if in_place is None else and_(in_place, named)
         pincodes = sorted({pincode for _name, pincode in localities if pincode})
         if not pincodes:
             return statement.where(by_name)
@@ -147,7 +153,16 @@ class PropertySearchRepository:
         counted = statement.with_only_columns(func.count(PropertyListing.id)).order_by(None)
         return int(self.database.scalar(counted) or 0)
 
-    def page(self, statement: ListingQuery, offset: int, limit: int, sort: str = "newest") -> Sequence[PropertyListing]:
+    def page(
+        self,
+        statement: ListingQuery,
+        offset: int,
+        limit: int,
+        sort: str = "newest",
+        first: ColumnElement[bool] | None = None,
+    ) -> Sequence[PropertyListing]:
+        """A page in the chosen order. With `first` (the newest order only), listings
+        it holds for come before the rest: a chip's place named before a pincode-only match."""
         newest: tuple[Any, ...] = (
             desc(PropertyListing.listed_at),
             desc(PropertyListing.created_at),
@@ -158,6 +173,8 @@ class PropertySearchRepository:
             order = (asc(PropertyListing.price), *newest)
         elif sort == "price_desc":
             order = (desc(PropertyListing.price), *newest)
+        elif first is not None:
+            order = (case((first, 0), else_=1), *newest)
         else:
             order = newest
         return self.database.scalars(

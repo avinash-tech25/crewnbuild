@@ -1,6 +1,6 @@
 /**
- * One listing for sale in the Buy results: the photo (or a placeholder), title, locality
- * and city, price, price per sq ft, built-up area, BHK, bathrooms, type, the Property ID,
+ * One listing for sale in the Buy results: the photo (or a placeholder), title, place
+ * (locality, city under its one name, pincode), price, price per sq ft, built-up area, BHK, bathrooms, type, the Property ID,
  * and a large Get Owner Details button.
  *
  * Every value is the search card's own (search_service.py); the card has no street
@@ -17,6 +17,7 @@ import { formatNumber } from '../../../shared/utils/formatters.js'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { bhkLabel, codeLabel } from './PropertyCard.jsx'
 import PropertyId from './PropertyId.jsx'
+import { canonicalCity } from '../indianCities.js'
 
 /** The area a price per sq ft is worked out on: built-up, else carpet. */
 export function pricingArea(listing) {
@@ -36,7 +37,12 @@ export default function BuyListingCard({ listing, onOpen, onGetOwnerDetails }) {
   const { t, td } = useLanguage()
   const cover = listing.cover_image_url || listing.images?.[0]?.image_url || ''
   const title = td(listing.title)
-  const place = [listing.locality, listing.city].filter(Boolean).map((part) => td(part)).join(', ')
+  // "Manuu, Hyderabad 500032": the place, its city under its one name (not India Post's
+  // "Hyderabad City"), and the pincode, each where the listing has it.
+  const place = [
+    [listing.locality, canonicalCity(listing.city)].filter(Boolean).map((part) => td(part)).join(', '),
+    listing.pincode,
+  ].filter(Boolean).join(' ')
   const perSqft = pricePerSqft(listing)
   const builtUp = Number(listing.built_up_area || 0)
   const bhk = bhkLabel(listing, t)
