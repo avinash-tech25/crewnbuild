@@ -135,13 +135,14 @@ describe('Buy & Sell cards', () => {
     expect(await screen.findByRole('dialog', {}, FIND)).toBeInTheDocument()
   })
 
-  it('shows market cards with View Details only (no Add photos) in the compact layout', async () => {
+  it("shows the House Owner's market cards with Get Owner Details only (no Add photos)", async () => {
+    // The Buy tab is the search screen (BuySearchPanel); its cards are the Buy cards.
     installFakeServer(ownerDashboardServer({
-      'GET /property-listings': { data: { property_types: [], cities: [], listings: [listing(1)] } },
+      'GET /property-listings/search': { data: { total: 1, page: 1, page_size: 24, cities: [], listings: [listing(1)] } },
     }))
-    renderApp('/owner/buy-sell', { auth: signedInAs(OWNER) })
+    renderApp('/owner/buy-sell?searched=1', { auth: signedInAs(OWNER) })
     const [card] = expectUniformCards(await screen.findByTestId('property-feed-cards', {}, FIND))
-    expect(within(card).getByRole('button', { name: /View Details/ })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: /Get Owner Details/ })).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: /Add photos/ })).toBeNull()
   })
 })
