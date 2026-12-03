@@ -1131,10 +1131,11 @@ export default function HomeownerDashboard() {
         breadcrumbTrail={breadcrumbTrail}
         // On the home page the breadcrumb would only say "Dashboard" under the
         // Dashboard tab, so it is left out (an empty placeholder keeps the
-        // buttons on the right). On Projects its place holds the project
-        // search -- the same query the topbar search sets. Every other page,
-        // project pages included, keeps its breadcrumb.
-        breadcrumbReplacement={ownerRoute.page === NAV_DASHBOARD ? <span aria-hidden="true" /> : ownerRoute.page === NAV_PROJECTS ? (
+        // buttons on the right); Buy & Sell leaves it out too, its tabs say
+        // where you are. On Projects its place holds the project search -- the
+        // same query the topbar search sets. Every other page, project pages
+        // included, keeps its breadcrumb.
+        breadcrumbReplacement={ownerRoute.page === NAV_DASHBOARD || ownerRoute.page === NAV_BUY_SELL ? <span aria-hidden="true" /> : ownerRoute.page === NAV_PROJECTS ? (
           // A floor on the width lets the (wrapping) row put Create New Project
           // under the search on a phone, instead of crushing the search to
           // nothing beside a long translated button label.

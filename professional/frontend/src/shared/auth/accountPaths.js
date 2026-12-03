@@ -70,8 +70,23 @@ export function engineerCategoryMissing(user) {
 export function afterSignInPath(user, returnTo) {
   const next = postAuthPath(user)
   const home = ADMIN_ROLES.includes(user?.role) ? '/admin' : dashboardPath(user)
-  const safeReturn = typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : ''
+  const sameSite = typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')
+  // A shared property is only a way back for the roles that have Buy & Sell.
+  const safeReturn = sameSite && (!returnTo.startsWith('/property/') || propertyReturnPath(user, returnTo)) ? returnTo : ''
   return safeReturn && next === home ? safeReturn : next
+}
+
+// Buy & Sell, and so a shared property's address (/property/SE-<code>), is the House
+// Owner's and the Builder's only.
+const BUY_SELL_ROLES = ['OWNER', 'BUILDER']
+const PROPERTY_PATH = /^\/property\/[0-9A-Za-z-]{1,20}$/
+
+/**
+ * The shared property a House Owner or Builder came to sign in or sign up for, kept
+ * through the pincode step; '' for any other role or address, so nothing else changes.
+ */
+export function propertyReturnPath(user, returnTo) {
+  return BUY_SELL_ROLES.includes(user?.role) && typeof returnTo === 'string' && PROPERTY_PATH.test(returnTo) ? returnTo : ''
 }
 
 export function postSignupPath(user) {

@@ -37,11 +37,11 @@ class OtpTestAccount:
 
 
 OTP_TEST_ACCOUNTS = (
-    OtpTestAccount("9000000001", ROLE_OWNER, "Test House Owner", "test_owner_otp_code"),
-    OtpTestAccount("9000000002", ROLE_BUILDER, "Test Builder", "test_builder_otp_code"),
+    OtpTestAccount("9000000001", ROLE_OWNER, "Raghu", "test_owner_otp_code"),
+    OtpTestAccount("9000000002", ROLE_BUILDER, "Akhil", "test_builder_otp_code"),
     OtpTestAccount("9000000003", ROLE_GLOBAL_SUPER_ADMIN, "Global Super Admin", "test_admin_otp_code"),
-    OtpTestAccount("9000000004", ROLE_SUPPLIER, "Test Supplier", "test_supplier_otp_code"),
-    OtpTestAccount("9000000005", ROLE_ENGINEER, "Test Site Engineer", "test_site_engineer_otp_code"),
+    OtpTestAccount("9000000004", ROLE_SUPPLIER, "Avinash", "test_supplier_otp_code"),
+    OtpTestAccount("9000000005", ROLE_ENGINEER, "Bhargav", "test_site_engineer_otp_code"),
 )
 # The roles seed_test_accounts.py may create.
 OTP_TEST_SEEDED_ROLES = (ROLE_OWNER, ROLE_BUILDER, ROLE_SUPPLIER, ROLE_ENGINEER)

@@ -82,7 +82,7 @@ export default function BuyListingCard({ listing, onOpen, onGetOwnerDetails }) {
     >
       <PropertyId reference={listing.property_reference} />
       {/* One fixed height, so every card in the list is the same size. */}
-      <div className="h-36 w-full overflow-hidden rounded-xl bg-oc-sunken">
+      <div data-card-part="photo" className="h-36 w-full overflow-hidden rounded-xl bg-oc-sunken">
         {cover ? (
           <SmartImage src={imageUrl(cover)} alt={title} className="h-36 w-full rounded-xl object-cover" />
         ) : (

@@ -30,7 +30,9 @@ const EMPTY = { listings: [], total: 0, page: 1, page_size: 24, cities: [] }
 const PROFILE_PATHS = { OWNER: '/owner/profile', BUILDER: '/contractor/profile-settings' }
 const SORT_KEYS = { newest: 'property.buy.sort.newest', price_asc: 'property.buy.sort.priceAsc', price_desc: 'property.buy.sort.priceDesc' }
 
-export default function BuySearchPanel({ onOpenListing }) {
+// `compact`: the Buy & Sell dashboards' layout (House Owner and Builder) -- a narrower, tighter filter panel, leaving the
+// results more room. Without it the panel is unchanged.
+export default function BuySearchPanel({ onOpenListing, compact = false }) {
   const { t } = useLanguage()
   const account = useSelector((state) => state.auth.user)
   const { search, update, runSearch, resetFilters } = useBuySearchState()
@@ -83,8 +85,11 @@ export default function BuySearchPanel({ onOpenListing }) {
       {!search.searched ? (
         <EmptyState icon={MapPinned} title={t('property.buy.startTitle')} message={t('property.buy.startMessage')} />
       ) : (
-        <div ref={resultsRef} className="grid scroll-mt-20 gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
-          <BuyFilterPanel search={search} onChange={update} onReset={resetFilters} />
+        <div
+          ref={resultsRef}
+          className={`grid scroll-mt-20 gap-4 lg:items-start ${compact ? 'lg:grid-cols-[14rem_minmax(0,1fr)]' : 'lg:grid-cols-[17rem_minmax(0,1fr)]'}`}
+        >
+          <BuyFilterPanel search={search} onChange={update} onReset={resetFilters} compact={compact} />
 
           <section aria-labelledby="buy-results-heading" aria-busy={loading} className="min-w-0 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

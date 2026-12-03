@@ -47,6 +47,10 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/ads/{advert_id}/image"),
         ("GET", "/ad-placements"),
         ("POST", "/vastu/plan-analysis"),
+        # A property's shared address (/property/SE-<code>): the preview of a published
+        # listing for sale and its photos, without address, seller, contact or ids
+        ("GET", "/property-listings/public/{reference}"),
+        ("GET", "/property-listings/public/{reference}/photos/{position}"),
         # General weather for the public pages: coordinates in, nothing stored
         ("GET", "/weather/public"),
         ("GET", "/weather/public/places"),

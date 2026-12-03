@@ -36,6 +36,7 @@ import { ENGINEER_CATEGORY_LABEL_KEYS } from '../../onboarding/profileConstants.
 import { formatDate } from '../../../shared/utils/formatters.js'
 import { projectStatusText } from '../builderHelpers.js'
 import { assignmentCoverage } from '../supplierAssignment.js'
+import { OWNER_PROJECT_CARD_SIZE } from '../../owner/components/OwnerProjectViews.jsx'
 
 // The city of an address: its last comma-separated part.
 const cityOf = (address) => properPlace(String(address || '').split(',').map((part) => part.trim()).filter(Boolean).pop() || '')
@@ -336,6 +337,9 @@ function MyTeamEngineers({ engineers, onViewEngineer, onAssignProject, onUnassig
           </table>
         </div>
       ) : (
+        // The same compact size as the project cards, and at least as tall as one
+        // (230px), with the buttons at the bottom of the card, always 12px below the text.
+        <div className={`${OWNER_PROJECT_CARD_SIZE} [&_[data-card=list]]:min-h-[230px] [&_[data-card-part=footer]]:!mt-auto [&_[data-card-part=footer]]:!pt-3`}>
         <CardGrid testId="builder-team-engineer-cards">
           {shown.map((engineer) => {
             const elsewhere = isWorkingElsewhere(engineer)
@@ -347,14 +351,10 @@ function MyTeamEngineers({ engineers, onViewEngineer, onAssignProject, onUnassig
                 avatar={<CardAvatar fallback={<InitialsAvatar user={engineer} name={properName(engineer.name)} />} />}
                 title={properName(td(engineer.name))}
                 subtitle={t('role.engineer')}
-                status={isBusy(engineer)
+                // Available / Busy in the top-right corner, beside the name.
+                headerAction={isBusy(engineer)
                   ? <CardStatus status="busy" tone="amber">{t('ce.busy')}</CardStatus>
                   : <CardStatus status="active" tone="green">{t('ce.available')}</CardStatus>}
-                rows={[
-                  { key: 'location', label: t('ce.col.location'), value: [engineer.pincode, td(cityOf(engineer.address))].filter(Boolean).join(' · ') || '—', title: td(engineer.address || '') || undefined },
-                  { key: 'experience', label: t('ce.filter.experience'), value: experienceText(engineer.experience_years, t) },
-                  { key: 'projects', label: t('ce.filter.projects'), value: engineer.project_count || 0 },
-                ]}
                 secondary={(
                   <>
                     <button type="button" onClick={() => onViewEngineer(engineer)} className={cardButtonClass('secondary')}>
@@ -365,14 +365,36 @@ function MyTeamEngineers({ engineers, onViewEngineer, onAssignProject, onUnassig
                 )}
                 primary={cardAction(engineer, 'primary')}
               >
-                {/* The project(s) this engineer holds, from the same assigned_projects data. */}
+                {/* The project(s) this engineer holds, from the same assigned_projects data: first, under the name. */}
                 {assigned.length > 0 && !elsewhere && (
                   <p className="truncate text-[11px] text-oc-muted" title={assigned.map((project) => td(project.title)).join(', ')}>{assigned.map((project) => td(project.title)).join(', ')}</p>
+                )}
+                {/* Location, experience and projects side by side, each label over its value. */}
+                <dl className="grid min-w-0 grid-cols-3 gap-2 rounded-xl bg-oc-paper px-3 py-2.5">
+                  {[
+                    { key: 'location', label: t('ce.col.location'), value: [engineer.pincode, td(cityOf(engineer.address))].filter(Boolean).join(' · ') || '—', title: td(engineer.address || '') || undefined },
+                    { key: 'experience', label: t('ce.filter.experience'), value: experienceText(engineer.experience_years, t) },
+                    { key: 'projects', label: t('ce.filter.projects'), value: engineer.project_count || 0 },
+                  ].map((fact) => (
+                    <div key={fact.key} className="min-w-0">
+                      <dt className="truncate text-[11px] font-semibold text-oc-muted">{fact.label}</dt>
+                      <dd className="mt-0.5 truncate text-[13px] font-bold text-oc-ink" title={fact.title || String(fact.value)}>{fact.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {/* The engineer's address, from the same record the Location above reads. */}
+                {engineer.address && (
+                  <p className="flex min-w-0 items-center gap-1 text-[11px] text-oc-muted" title={td(engineer.address)}>
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-oc-green" aria-hidden="true" />
+                    <span className="shrink-0 font-semibold">{t('dash.common.address')}:</span>
+                    <span className="truncate font-semibold text-oc-ink">{td(engineer.address)}</span>
+                  </p>
                 )}
               </ListCard>
             )
           })}
         </CardGrid>
+        </div>
       )}
     </div>
   )

@@ -1426,6 +1426,8 @@ export default function ContractorDashboard() {
             onTabChange={setBuySellTab}
             projects={projectList}
             defaultCountry={user?.country_of_residence || 'India'}
+            // The same compact cards and filters as the House Owner's Buy & Sell.
+            compact
           />
         )}
 

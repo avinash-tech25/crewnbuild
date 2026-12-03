@@ -12,7 +12,7 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from files.test_files import FakeStorage
 from identity.helpers import FakeEmailSender
-from projects.helpers import Person, builder, create_project, owner, person
+from projects.helpers import Person, builder, create_project, engineer, owner, person
 from projects.test_projects import detail
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -52,7 +52,10 @@ def test_every_property_route_needs_a_session(client: TestClient) -> None:
         for route in app_routes(client.app)
         if isinstance(route, APIRoute) and route.endpoint.__module__ == property_router.__name__
     ]
-    assert len(routes) == 13
+    assert len(routes) == 16
+    # The shared address's preview and photos are the reviewed public ones (test_property_share.py).
+    routes = [route for route in routes if not route.path.startswith("/api/v1/property-listings/public/")]
+    assert len(routes) == 14
     for route in routes:
         path = route.path
         for name in route.param_convertors:
@@ -112,6 +115,27 @@ def test_a_seller_manages_only_its_own_listings(client: TestClient, database: Se
     # The old answers after a delete: gone for the seller too, and a second delete is 404.
     assert seller.get("/property-listings/mine").json() == []
     assert detail(seller.delete(base)) == "Property listing not found"
+
+
+def test_only_house_owners_and_builders_may_send_an_enquiry(client: TestClient, database: Session) -> None:
+    seller = owner(client, database)
+    listing = listed(seller)
+    path = f"/property-listings/{listing['id']}/request"
+    # Supplier and Site Engineer: refused by role, before any enquiry rule; nothing stored.
+    stores = person(client, database, "supplier@example.in", "9876500004", ROLE_SUPPLIER)
+    site = engineer(client, database)
+    for refused in (stores, site):
+        answer = refused.post(path, json={"offer_amount": 9000000})
+        assert (answer.status_code, detail(answer)) == (403, "ROLE_NOT_ALLOWED"), answer.text
+    assert database.scalar(select(func.count(PropertyEnquiry.id))) == 0
+    # House Owner and Builder: the enquiry goes through, with its rules unchanged.
+    for allowed in (builder(client, database), owner(client, database, "buyer@example.in", "9876500009")):
+        sent = allowed.post(path)
+        assert (sent.status_code, sent.json()["status"]) == (200, "pending"), sent.text
+        again = allowed.post(path)
+        assert (again.status_code, detail(again)) == (409, "Request already sent")
+    assert detail(seller.post(path)) == "You cannot send a request on your own property"
+    assert database.scalar(select(func.count(PropertyEnquiry.id))) == 2
 
 
 def test_buyers_browse_enquire_and_the_seller_answers(client: TestClient, database: Session) -> None:

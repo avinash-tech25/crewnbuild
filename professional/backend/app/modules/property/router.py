@@ -7,21 +7,32 @@ answers unchanged, ids are UUIDs).
                                           (House Owner and Builder only)
     /property-listings/{id}/owner-contact the seller's phone after the buyer confirms
                                           their own number (rate limited, recorded)
-    /property-listings/{id}/request(s)    a buyer's enquiry, and the seller's list of them
+    /property-listings/{id}/request(s)    a buyer's enquiry (House Owner and Builder only),
+                                          and the seller's list of them
+    /property-listings/public/{reference}[/photos/{n}]
+                                          the shared address's preview, signed out
+                                          (public_routes.py): published, for sale only
+    /property-listings/reference/{reference}
+                                          the same listing in full, for a signed-in
+                                          House Owner or Builder (the detail
+                                          endpoint's rules)
 
 Enquiries are answered through the existing /project-requests accept and reject.
 """
 
 import uuid
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import Principal, app_settings, current_user, require_roles
 from app.core.client_address import visitor_address
 from app.core.config import Settings
 from app.database.session import get_db
+from app.modules.files.router import get_upload_service
+from app.modules.files.upload_service import UploadService
 from app.modules.identity.models import ROLE_BUILDER, ROLE_OWNER, User
 from app.modules.property.contact_service import PropertyContactService
 from app.modules.property.schemas import (
@@ -151,6 +162,51 @@ def suggest_property_localities(
     return service.localities(city=city, text=q, user=principal.user)
 
 
+# ---- the shared address (/property/SE-<code>) ----
+
+Reference = Annotated[str, Path(max_length=20)]
+
+
+@router.get("/property-listings/public/{reference}")
+def fetch_public_property(
+    reference: Reference,
+    service: PropertyListingService = Depends(get_property_listing_service),
+) -> dict[str, Any]:
+    """The preview anyone may open: a published listing for sale, with no address, seller,
+    contact or ids (404 for anything else)."""
+    return service.fetch_public_property(reference=reference)
+
+
+@router.get("/property-listings/public/{reference}/photos/{position}")
+def fetch_public_property_photo(
+    reference: Reference,
+    position: Annotated[int, Path(ge=0, le=100)],
+    service: PropertyListingService = Depends(get_property_listing_service),
+    uploads: UploadService = Depends(get_upload_service),
+) -> Response:
+    """One of the preview's photos, re-encoded without its metadata (no GPS position)."""
+    content, media_type = service.public_property_photo(
+        reference=reference, position=position, read_content=uploads.read_content
+    )
+    # Short-lived, so a listing taken off the market stops showing soon after.
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.get("/property-listings/reference/{reference}")
+def fetch_property_listing_by_reference(
+    reference: Reference,
+    principal: Principal = Depends(buy_search_roles),
+    service: PropertyListingService = Depends(get_property_listing_service),
+) -> dict[str, Any]:
+    """The listing a shared address names, in full, for the Buy & Sell roles (House Owner
+    and Builder): the same answer and the same rules as GET /property-listings/{id}."""
+    return service.fetch_property_listing_by_reference(reference=reference, user=principal.user)
+
+
 @router.get("/property-listings/{listing_id}")
 def fetch_property_listing(
     listing_id: uuid.UUID,
@@ -216,11 +272,12 @@ def delete_property_listing(
 def send_property_request(
     listing_id: uuid.UUID,
     payload: PropertyRequestCreate | None = None,
-    user: User = Depends(current_user),
+    principal: Principal = Depends(buy_search_roles),
     service: PropertyListingService = Depends(get_property_listing_service),
 ):
-    """Send the seller an enquiry about one property (the seller is read off the listing)."""
-    return service.send_property_request(listing_id=listing_id, payload=payload, user=user)
+    """Send the seller an enquiry about one property (the seller is read off the listing).
+    Buy & Sell is the House Owner's and the Builder's: any other role is 403."""
+    return service.send_property_request(listing_id=listing_id, payload=payload, user=principal.user)
 
 
 @router.get("/property-listings/{listing_id}/requests")

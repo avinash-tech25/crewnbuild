@@ -26,6 +26,7 @@ const DisclaimerPage = page(() => import('../../features/legal/pages/LegalPage.j
 const LegalHubPage = page(() => import('../../features/legal/pages/LegalHubPage.jsx'))
 const ComingSoonPage = page(() => import('../../features/public-site/pages/ComingSoonPage.jsx'))
 const NotFoundPage = page(() => import('../../features/public-site/pages/NotFoundPage.jsx'))
+const PropertyPublicPage = page(() => import('../../features/property/pages/PropertyPublicPage.jsx'))
 const CalculatorHubPage = page(() => import('../../features/estimate/pages/CalculatorHubPage.jsx'))
 const ContactUsPage = page(() => import('../../features/support/pages/ContactUsPage.jsx'))
 const SupportTicketsPage = page(() => import('../../features/support/pages/SupportTicketsPage.jsx'))
@@ -85,6 +86,9 @@ export const routes = [
   { path: '/delete-account', Component: DeleteAccountPage, access: 'public' },
   { path: '/owner/profile/delete', Component: DeleteAccountPage, access: 'public' },
   { path: '/estimate', Component: CalculatorHubPage, access: 'public' },
+  // A listing's shared address, the same for seller and buyer: a preview signed out, the
+  // full listing signed in (the page asks for sign-in itself and comes back here).
+  { path: '/property/:reference', Component: PropertyPublicPage, access: 'public' },
   { path: '/coming-soon', Component: ComingSoonPage, access: 'public' },
   // ---- sign-in, sign-up, codes, OAuth (ported); opening Login signs out, as before ----
   { path: '/login', Component: LoginPage, access: 'public' },

@@ -24,7 +24,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, ClipboardCheck, Loader2, Mail, UserRound } from 'lucide-react'
 import { AuthField, AuthRolePicker, AuthShell } from '../components/AuthShell.jsx'
 import { RequiredMark } from '../../accounts/components/ProfileCompletionMeter.jsx'
@@ -33,7 +33,7 @@ import { PasswordVerification } from '../components/PasswordVerification.jsx'
 import { PhoneConfigWait } from '../components/PhoneConfigWait.jsx'
 import { PhoneVerification } from '../components/PhoneVerification.jsx'
 import { usePhoneConfig } from '../../../shared/hooks/usePhoneConfig.js'
-import { isValidPhoneForCountry, postSignupPath } from '../../../shared/auth/accountPaths.js'
+import { afterSignInPath, isValidPhoneForCountry, postAuthPath, postSignupPath, propertyReturnPath } from '../../../shared/auth/accountPaths.js'
 import { signupWithProfile } from '../../../shared/auth/authSlice.js'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { signupRoleFromLink } from '../signupRole.js'
@@ -77,6 +77,10 @@ export default function SignupPage() {
   const submitting = useRef(false)
   const dispatch = useDispatch()
   const navigate = useNavigate()
+  // A page that sent the visitor to sign in (returnTo) is kept across Sign In <-> Sign Up;
+  // a shared property also through the pincode step (House Owner and Builder only).
+  const location = useLocation()
+  const returnTo = location.state?.returnTo
   const { status, errorMessage } = useSelector((state) => state.auth)
 
   const phoneFirst = phoneConfig?.enabled === true
@@ -167,7 +171,15 @@ export default function SignupPage() {
     // decision as login and OAuth: a new account has no pincode yet, so it goes
     // to the pincode step and from there to its role's dashboard. A new supplier
     // chooses a Supplier Category before that.
-    navigate(postSignupPath(result.payload.user))
+    // A House Owner's or Builder's shared property comes after those steps; every other
+    // role and sign-up lands exactly as before.
+    const user = result.payload.user
+    const propertyReturn = propertyReturnPath(user, returnTo)
+    const next = postSignupPath(user)
+    navigate(
+      propertyReturn && next === postAuthPath(user) ? afterSignInPath(user, propertyReturn) : next,
+      propertyReturn ? { state: { returnTo: propertyReturn } } : undefined,
+    )
   }
 
   const alertMessage = signupAlert || (errorMessage ? translateMessage(errorMessage) : '')
@@ -249,7 +261,7 @@ export default function SignupPage() {
     <div role="alert" className="rounded-xl border border-warm/30 bg-warm/10 px-3 py-2 text-[11px] font-bold text-warm">
       {alertMessage}
       {alertOffersSignIn && (
-        <Link to="/login" className="mt-1.5 block w-fit font-extrabold underline underline-offset-2">
+        <Link to="/login" state={location.state} className="mt-1.5 block w-fit font-extrabold underline underline-offset-2">
           {t('signup.accountExists')}
         </Link>
       )}
@@ -352,7 +364,7 @@ export default function SignupPage() {
 
       <p className="mt-3 text-xs text-oc-muted">
         {t('signup.already')}{' '}
-        <Link to="/login" className="font-extrabold text-oc-green transition-colors duration-200 hover:text-oc-deep">
+        <Link to="/login" state={location.state} className="font-extrabold text-oc-green transition-colors duration-200 hover:text-oc-deep">
           {phoneConfig?.enabled === false ? t('signup.signin') : t('signup.signinPlain')}
         </Link>
       </p>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react'
 import { AuthField } from './AuthShell.jsx'
 import { buttonClass } from '../../public-site/components/landing/shared.jsx'
@@ -49,6 +49,8 @@ export function PhoneLogin({ onSignedIn }) {
   const { t, translateMessage } = useLanguage()
   const dispatch = useDispatch()
   const { status, errorMessage } = useSelector((state) => state.auth)
+  // Sign Up keeps the page the visitor came to sign in for (returnTo).
+  const location = useLocation()
   const [phone, setPhone] = useState('')
   const [stage, setStage] = useState('enter')
   const [code, setCode] = useState(emptyCode)
@@ -200,7 +202,7 @@ export function PhoneLogin({ onSignedIn }) {
         <div role="alert">
           <StatusLine tone="warning">{problem}</StatusLine>
           {notRegistered && (
-            <Link to="/signup" className={`${actionButton} mt-2 grid place-items-center`}>
+            <Link to="/signup" state={location.state} className={`${actionButton} mt-2 grid place-items-center`}>
               {t('login.phone.signUp')}
             </Link>
           )}

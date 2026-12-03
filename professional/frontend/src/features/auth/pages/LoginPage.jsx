@@ -22,7 +22,7 @@ import { ArrowRight, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react'
 import { AuthField, AuthShell } from '../components/AuthShell.jsx'
 import { buttonClass, siteMonitorUrl } from '../../public-site/components/landing/shared.jsx'
 import { ADMIN_ROLES } from '../../../shared/auth/roles.js'
-import { afterSignInPath } from '../../../shared/auth/accountPaths.js'
+import { afterSignInPath, propertyReturnPath } from '../../../shared/auth/accountPaths.js'
 import { PhoneConfigWait } from '../components/PhoneConfigWait.jsx'
 import { PhoneLogin } from '../components/PhoneLogin.jsx'
 import { usePhoneConfig } from '../../../shared/hooks/usePhoneConfig.js'
@@ -54,7 +54,9 @@ export default function LoginPage() {
   // step comes first (afterSignInPath).
   const landSignedIn = (user) => {
     const destination = afterSignInPath(user, location.state?.returnTo)
-    navigate(destination, ADMIN_ROLES.includes(user.role) ? { replace: true } : undefined)
+    // A House Owner's or Builder's shared property is kept through the pincode step.
+    const propertyReturn = propertyReturnPath(user, location.state?.returnTo)
+    navigate(destination, ADMIN_ROLES.includes(user.role) ? { replace: true } : propertyReturn ? { state: { returnTo: propertyReturn } } : undefined)
   }
 
   const submitLogin = async (event) => {
@@ -144,7 +146,7 @@ export default function LoginPage() {
 
       <p className="mt-3 text-xs leading-6 text-oc-muted">
         {t('login.new')}{' '}
-        <Link to="/signup" className="py-1 font-extrabold text-oc-green transition-colors duration-200 hover:text-oc-deep">
+        <Link to="/signup" state={location.state} className="py-1 font-extrabold text-oc-green transition-colors duration-200 hover:text-oc-deep">
           {t('login.create')}
         </Link>
       </p>
