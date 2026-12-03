@@ -13,8 +13,38 @@
  * and never introduces a second upload path.
  */
 import { useCallback, useRef, useState } from 'react'
-import { Home, Loader2, Plus, Send, X } from 'lucide-react'
+import {
+  Banknote,
+  Bath,
+  Building2,
+  CalendarClock,
+  Compass,
+  FileText,
+  Frame,
+  Home,
+  House,
+  Image as ImageIcon,
+  Images,
+  LandPlot,
+  Landmark,
+  Layers,
+  LayoutGrid,
+  Link2,
+  Loader2,
+  Map as MapIcon,
+  MapPin,
+  MapPinned,
+  Maximize2,
+  Plus,
+  RotateCcw,
+  Send,
+  Sofa,
+  Tag,
+  Video,
+  X,
+} from 'lucide-react'
 import PincodeAreaHint from '../../../shared/ui/PincodeAreaHint.jsx'
+import { FIELD_CONTROL, IconField, SELECT_CONTROL } from '../../../shared/ui/IconField.jsx'
 import BudgetInWords from '../../../shared/ui/BudgetInWords.jsx'
 import { SmartImage } from '../../../shared/ui/ui.jsx'
 import { usePincodeAreaLookup } from '../../../shared/hooks/usePincodeAreaLookup.js'
@@ -32,7 +62,86 @@ const LISTING_TYPES = ['SALE', 'RENT']
 const FURNISHING_TYPES = ['UNFURNISHED', 'SEMI_FURNISHED', 'FULLY_FURNISHED']
 const FACING_TYPES = ['EAST', 'WEST', 'NORTH', 'SOUTH', 'NORTH_EAST', 'NORTH_WEST', 'SOUTH_EAST', 'SOUTH_WEST']
 
-const FIELD_CLASS = 'h-10 rounded-xl border border-oc-line bg-white px-3 text-sm text-oc-ink outline-none transition placeholder:text-oc-faint focus:border-ocbrand-400 focus:ring-2 focus:ring-ocbrand-100'
+// The control inside a Field; the shared IconField draws the border, focus ring and icon.
+const FIELD_CLASS = FIELD_CONTROL
+const SELECT_CLASS = SELECT_CONTROL
+
+/** One field of this form (IconField); `wide` spans every column. */
+function Field({ wide = false, ...field }) {
+  return <IconField className={wide ? 'md:col-span-2 lg:col-span-3' : ''} {...field} />
+}
+
+// The three uploads, each with its own progress and failure.
+const UPLOAD_IDLE = { status: 'idle', error: '' }
+// A storage refusal of the server's own keys (S3's wording, not the seller's file).
+const STORAGE_AUTH = /access key|security token|signature|credential|access ?denied|not authori[sz]ed|forbidden/i
+
+/**
+ * What to tell the seller about a failed upload, from the API's answer (an ApiError:
+ * `response` is absent when no answer came back). The server's own words are only
+ * matched against, never shown: a storage failure carries S3's message and settings.
+ */
+function uploadErrorMessage(t, error, kind) {
+  const status = error?.response?.status
+  const detail = String(error?.response?.data?.detail || '')
+  if (!status) return t('property.upload.error.network')
+  if (status === 401) return t('property.upload.error.session')
+  if (status === 413) {
+    const limit = detail.match(/(\d+)\s*MB/i)
+    return limit ? t('property.upload.error.tooLargeLimit', { mb: limit[1] }) : t('property.upload.error.tooLarge')
+  }
+  if (status === 415) return t(kind === 'video' ? 'property.upload.error.typeVideo' : 'property.upload.error.typePhoto')
+  if (status === 502 || status === 503 || status === 504) {
+    return t(STORAGE_AUTH.test(detail) ? 'property.upload.error.auth' : 'property.upload.error.storage')
+  }
+  return t('property.upload.error.other')
+}
+
+/**
+ * One upload control: the file input is the label's own, so a click anywhere opens it.
+ * While uploading it shows a spinner and says so; a failure shows under the tile, with
+ * Retry (the same files again) outside the label, so it does not open the file picker.
+ */
+function UploadTile({ icon: Icon, title, note, state, busyLabel, failedLabel, onRetry, children }) {
+  const { t } = useLanguage()
+  const busy = state.status === 'uploading'
+  const failed = state.status === 'error'
+  return (
+    <div className="min-w-0">
+      <label
+        aria-busy={busy}
+        className={`flex min-w-0 items-center gap-3 rounded-xl border border-dashed px-3 py-2.5 transition focus-within:border-ocbrand-400 focus-within:ring-2 focus-within:ring-ocbrand-100 ${
+          failed ? 'border-warm/50 bg-warm/5' : 'border-ocbrand-200 bg-ocbrand-50/40 hover:border-ocbrand-400 hover:bg-ocbrand-50'
+        } ${busy ? 'cursor-wait' : 'cursor-pointer'}`}
+      >
+        {children}
+        <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-oc-mint text-oc-green">
+          {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Icon className="h-5 w-5" strokeWidth={1.75} />}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[13px] font-bold text-oc-deep" aria-live="polite">{busy ? busyLabel : title}</span>
+          <span className="block text-[11px] font-medium leading-snug text-oc-muted">{note}</span>
+        </span>
+      </label>
+      {failed && (
+        <div role="alert" className="mt-1.5 flex min-w-0 items-start justify-between gap-2 rounded-lg border border-warm/30 bg-warm/10 px-2.5 py-1.5 text-[11px] text-warm">
+          <span className="min-w-0">
+            <span className="block font-extrabold">{failedLabel}</span>
+            <span className="block font-semibold leading-snug">{state.error}</span>
+          </span>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-warm/40 bg-white px-2.5 text-[11px] font-extrabold text-warm transition hover:bg-warm/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('property.upload.retry')}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 function blankListing(defaultCountry) {
   return {
@@ -106,7 +215,10 @@ export default function PropertyForm({
   const [coverImageUrl, setCoverImageUrl] = useState(listing?.cover_image_url || '')
   const [videoUrl, setVideoUrl] = useState(listing?.video_url || '')
   const [galleryUrls, setGalleryUrls] = useState(() => (listing?.images || []).map((image) => image.image_url))
-  const [uploading, setUploading] = useState(false)
+  const [uploads, setUploads] = useState({ cover: UPLOAD_IDLE, gallery: UPLOAD_IDLE, video: UPLOAD_IDLE })
+  const lastFilesRef = useRef({})
+  // Saving waits while any upload is still running, as before.
+  const uploading = Object.values(uploads).some((upload) => upload.status === 'uploading')
   // '' when idle, else which button is saving: 'save' or 'publish'.
   const [saving, setSaving] = useState('')
   // A new listing, or one still in draft, can be published straight from here.
@@ -183,52 +295,34 @@ export default function PropertyForm({
     autoAddressRef.current = branch.display || ''
   }
 
-  const uploadCover = async (file) => {
-    if (!file) return
-    setUploading(true)
-    setMessage(t('property.form.uploading'))
-    try {
-      const uploaded = await uploadLocalFile(file)
-      setCoverImageUrl(uploaded.url)
-      setMessage(t('property.form.uploaded'))
-    } catch {
-      setMessage(t('property.form.uploadFailed'))
-    } finally {
-      setUploading(false)
-    }
-  }
-
-  // Same upload call the images use. The backend routes a video content type
-  // to the video category it already has, so no new upload path is introduced.
-  const uploadVideo = async (file) => {
-    if (!file) return
-    setUploading(true)
-    setMessage(t('property.form.uploading'))
-    try {
-      const uploaded = await uploadLocalFile(file)
-      setVideoUrl(uploaded.url)
-      setMessage(t('property.form.uploaded'))
-    } catch {
-      setMessage(t('property.form.uploadFailed'))
-    } finally {
-      setUploading(false)
-    }
-  }
-
-  const uploadGallery = async (files) => {
+  // One upload per tile ('cover', 'gallery', 'video'), each with its own progress and
+  // failure, shown beside it. The same upload call for all three: the backend routes a
+  // video content type to the video category it already has. The files of a failed
+  // upload are kept, so Retry sends them again without choosing them anew.
+  const runUpload = async (kind, files) => {
     const selected = Array.from(files || [])
+    if (kind !== 'gallery') selected.splice(1)
     if (!selected.length) return
-    setUploading(true)
-    setMessage(t('property.form.uploading'))
+    lastFilesRef.current[kind] = selected
+    setUploads((current) => ({ ...current, [kind]: { status: 'uploading', error: '' } }))
     try {
       const uploaded = await Promise.all(selected.map(uploadLocalFile))
-      setGalleryUrls((current) => [...current, ...uploaded.map((item) => item.url)])
-      setMessage(t('property.form.uploaded'))
-    } catch {
-      setMessage(t('property.form.uploadFailed'))
-    } finally {
-      setUploading(false)
+      if (kind === 'cover') setCoverImageUrl(uploaded[0].url)
+      else if (kind === 'video') setVideoUrl(uploaded[0].url)
+      else setGalleryUrls((current) => [...current, ...uploaded.map((item) => item.url)])
+      delete lastFilesRef.current[kind]
+      setUploads((current) => ({ ...current, [kind]: UPLOAD_IDLE }))
+    } catch (error) {
+      setUploads((current) => ({ ...current, [kind]: { status: 'error', error: uploadErrorMessage(t, error, kind) } }))
     }
+  }
+  const retryUpload = (kind) => runUpload(kind, lastFilesRef.current[kind])
+  // The chosen files are read, then the field is cleared, so the same file can be
+  // chosen again (a retry by picking it once more).
+  const pickFiles = (kind) => (event) => {
+    const files = Array.from(event.target.files || [])
+    event.target.value = ''
+    runUpload(kind, files)
   }
 
   const removeGalleryImage = (url) => {
@@ -285,96 +379,118 @@ export default function PropertyForm({
   }
 
   return (
-    <section className="rounded-2xl border border-oc-line bg-white p-4 shadow-[0_10px_30px_-24px_rgba(15,23,42,0.35)] sm:p-5">
-      <div className="mb-4 flex items-center justify-between gap-3 border-b border-oc-line pb-3">
-        <h3 className="flex items-center gap-2 font-display text-base font-bold text-oc-ink">
-          <Home className="h-[18px] w-[18px] text-oc-green" />
-          {editing ? t('property.form.editTitle') : t('property.form.addTitle')}
+    <section className="rounded-2xl border border-oc-line bg-white p-3 shadow-[0_10px_30px_-24px_rgba(15,23,42,0.35)] sm:p-4">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="flex min-w-0 items-center gap-2.5 font-display text-base font-bold text-oc-ink sm:text-lg">
+          <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-oc-mint text-oc-green">
+            <Home className="h-5 w-5" strokeWidth={1.75} />
+          </span>
+          <span className="truncate">{editing ? t('property.form.editTitle') : t('property.form.addTitle')}</span>
         </h3>
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg px-3 py-1.5 text-xs font-bold text-oc-muted transition hover:bg-oc-sunken hover:text-oc-ink"
+            className="h-8 shrink-0 rounded-full border border-oc-line bg-white px-4 text-xs font-bold text-oc-ink transition hover:bg-oc-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oc-green"
           >
             {t('dash.common.cancel')}
           </button>
         )}
       </div>
 
-      <form onSubmit={submit} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <form onSubmit={submit} className="grid grid-cols-1 items-start gap-2.5 md:grid-cols-2 lg:grid-cols-3">
         {message && (
-          <div className="rounded-xl border border-ocbrand-200 bg-oc-mint px-4 py-2.5 text-[13px] font-semibold text-oc-deep md:col-span-2">
+          <div className="rounded-xl border border-ocbrand-200 bg-oc-mint px-4 py-2.5 text-[13px] font-semibold text-oc-deep md:col-span-2 lg:col-span-3">
             {message}
           </div>
         )}
 
-        <input
-          required
-          value={details.title}
-          onChange={(event) => updateField('title', event.target.value)}
-          placeholder={t('property.form.titlePh')}
-          className={`${FIELD_CLASS} md:col-span-2`}
-        />
-
-        <select value={details.property_type} onChange={(event) => updateField('property_type', event.target.value)} className={FIELD_CLASS}>
-          {PROPERTY_TYPES.map((type) => (
-            <option key={type} value={type}>{t(`property.type.${type}`)}</option>
-          ))}
-        </select>
-        <select value={details.listing_type} onChange={(event) => updateField('listing_type', event.target.value)} className={FIELD_CLASS}>
-          {LISTING_TYPES.map((type) => (
-            <option key={type} value={type}>{t(`property.listing.${type}`)}</option>
-          ))}
-        </select>
-
-        <label className="block">
+        <Field icon={Home} wide>
           <input
             required
-            value={details.pincode}
-            onChange={(event) => updateField('pincode', event.target.value)}
-            placeholder={t('dash.common.pincode')}
-            className={`w-full ${FIELD_CLASS}`}
+            value={details.title}
+            onChange={(event) => updateField('title', event.target.value)}
+            placeholder={t('property.form.titlePh')}
+            className={FIELD_CLASS}
           />
+        </Field>
+
+        <Field icon={House}>
+          <select value={details.property_type} onChange={(event) => updateField('property_type', event.target.value)} className={SELECT_CLASS}>
+            {PROPERTY_TYPES.map((type) => (
+              <option key={type} value={type}>{t(`property.type.${type}`)}</option>
+            ))}
+          </select>
+        </Field>
+        <Field icon={Tag}>
+          <select value={details.listing_type} onChange={(event) => updateField('listing_type', event.target.value)} className={SELECT_CLASS}>
+            {LISTING_TYPES.map((type) => (
+              <option key={type} value={type}>{t(`property.listing.${type}`)}</option>
+            ))}
+          </select>
+        </Field>
+
+        <div className="min-w-0">
+          <Field icon={MapPin}>
+            <input
+              required
+              value={details.pincode}
+              onChange={(event) => updateField('pincode', event.target.value)}
+              placeholder={t('dash.common.pincode')}
+              className={FIELD_CLASS}
+            />
+          </Field>
           <PincodeAreaHint lookupState={pincodeLookupState} />
-        </label>
+        </div>
         {/* Post office (India): listed once the pincode resolves to its branches. */}
         {String(details.country || 'India').toLowerCase() === 'india' && (
-        <select
-          value={selectedBranch?.name || ''}
-          onChange={(event) => selectBranch(event.target.value)}
-          disabled={!postOffices.length}
-          aria-label={t('location.branch')}
-          className={`${FIELD_CLASS} self-start disabled:cursor-not-allowed disabled:bg-oc-sunken disabled:opacity-60`}
-        >
-          <option value="">{t('location.selectBranch')}</option>
-          {postOffices.map((branch) => (
-            <option key={`${branch.pincode}-${branch.name}`} value={branch.name}>{td(branch.name)}</option>
-          ))}
-        </select>
+          <Field icon={Landmark}>
+            <select
+              value={selectedBranch?.name || ''}
+              onChange={(event) => selectBranch(event.target.value)}
+              disabled={!postOffices.length}
+              aria-label={t('location.branch')}
+              className={SELECT_CLASS}
+            >
+              <option value="">{t('location.selectBranch')}</option>
+              {postOffices.map((branch) => (
+                <option key={`${branch.pincode}-${branch.name}`} value={branch.name}>{td(branch.name)}</option>
+              ))}
+            </select>
+          </Field>
         )}
-        <input value={details.city} onChange={(event) => updateField('city', event.target.value)} placeholder={t('property.form.cityPh')} className={FIELD_CLASS} />
-        <input value={details.state} onChange={(event) => updateField('state', event.target.value)} placeholder={t('property.form.statePh')} className={FIELD_CLASS} />
-        <input required value={details.address} onChange={(event) => updateField('address', event.target.value)} placeholder={t('property.form.addressPh')} className={FIELD_CLASS} />
+        <Field icon={Building2}>
+          <input value={details.city} onChange={(event) => updateField('city', event.target.value)} placeholder={t('property.form.cityPh')} className={FIELD_CLASS} />
+        </Field>
+        <Field icon={MapIcon}>
+          <input value={details.state} onChange={(event) => updateField('state', event.target.value)} placeholder={t('property.form.statePh')} className={FIELD_CLASS} />
+        </Field>
+        <Field icon={MapPinned} wide>
+          <input required value={details.address} onChange={(event) => updateField('address', event.target.value)} placeholder={t('property.form.addressPh')} className={FIELD_CLASS} />
+        </Field>
 
-        <textarea
-          required
-          value={details.description}
-          onChange={(event) => updateField('description', event.target.value)}
-          placeholder={t('property.form.descriptionPh')}
-          className={`${FIELD_CLASS} !h-auto min-h-24 py-2 md:col-span-2`}
-        />
+        <Field icon={FileText} wide tall>
+          <textarea
+            required
+            value={details.description}
+            onChange={(event) => updateField('description', event.target.value)}
+            placeholder={t('property.form.descriptionPh')}
+            className={`${FIELD_CLASS} !h-auto min-h-[4.5rem] resize-y py-2`}
+          />
+        </Field>
 
-        <div>
-          <input type="number" min="0" value={details.price} onChange={(event) => updateField('price', event.target.value)} placeholder={t('property.form.pricePh')} className={`w-full ${FIELD_CLASS}`} />
+        <div className="min-w-0">
+          <Field icon={Banknote}>
+            <input type="number" min="0" value={details.price} onChange={(event) => updateField('price', event.target.value)} placeholder={t('property.form.pricePh')} className={FIELD_CLASS} />
+          </Field>
           <BudgetInWords value={details.price} country={details.country} />
         </div>
-        <label className="flex h-10 items-center gap-2 rounded-xl border border-oc-line px-3 text-sm font-medium text-oc-ink">
+        <label className="flex h-[38px] min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-oc-line bg-white px-3 text-sm font-medium text-oc-ink transition focus-within:border-ocbrand-400 focus-within:ring-2 focus-within:ring-ocbrand-100">
           <input
             type="checkbox"
             checked={details.is_negotiable}
             onChange={(event) => updateField('is_negotiable', event.target.checked)}
-            className="h-4 w-4 rounded border-oc-line accent-oc-green"
+            className="h-4 w-4 shrink-0 rounded border-oc-line accent-oc-green"
           />
           {t('property.negotiable')}
         </label>
@@ -383,76 +499,116 @@ export default function PropertyForm({
             listing's `bedrooms`, so that filter finds what the seller picks here.
             A count saved earlier outside 1–5 stays selectable. Hidden for a plot. */}
         {details.property_type !== 'PLOT' && (
-        <select value={Number(details.bedrooms) > 0 ? String(Number(details.bedrooms)) : ''} onChange={(event) => updateField('bedrooms', event.target.value)} aria-label="BHK" className={FIELD_CLASS}>
-          <option value="">{t('cps.selectField', { label: 'BHK' })}</option>
-          {[...new Set([1, 2, 3, 4, 5, Number(details.bedrooms) || 0])].filter((count) => count > 0).sort((a, b) => a - b).map((count) => (
-            <option key={count} value={String(count)}>{t('ui.owner.bhk', { count })}</option>
-          ))}
-        </select>
+          <Field icon={LayoutGrid}>
+            <select value={Number(details.bedrooms) > 0 ? String(Number(details.bedrooms)) : ''} onChange={(event) => updateField('bedrooms', event.target.value)} aria-label="BHK" className={SELECT_CLASS}>
+              <option value="">{t('cps.selectField', { label: 'BHK' })}</option>
+              {[...new Set([1, 2, 3, 4, 5, Number(details.bedrooms) || 0])].filter((count) => count > 0).sort((a, b) => a - b).map((count) => (
+                <option key={count} value={String(count)}>{t('ui.owner.bhk', { count })}</option>
+              ))}
+            </select>
+          </Field>
         )}
-        <input type="number" min="0" value={details.bathrooms} onChange={(event) => updateField('bathrooms', event.target.value)} placeholder={t('property.form.bathroomsPh')} className={FIELD_CLASS} />
-        <input type="number" min="0" value={details.built_up_area} onChange={(event) => updateField('built_up_area', event.target.value)} placeholder={t('property.form.builtUpPh')} className={FIELD_CLASS} />
-        <input type="number" min="0" value={details.carpet_area} onChange={(event) => updateField('carpet_area', event.target.value)} placeholder={t('property.form.carpetPh')} className={FIELD_CLASS} />
+        <Field icon={Bath}>
+          <input type="number" min="0" value={details.bathrooms} onChange={(event) => updateField('bathrooms', event.target.value)} placeholder={t('property.form.bathroomsPh')} className={FIELD_CLASS} />
+        </Field>
+        <Field icon={Maximize2}>
+          <input type="number" min="0" value={details.built_up_area} onChange={(event) => updateField('built_up_area', event.target.value)} placeholder={t('property.form.builtUpPh')} className={FIELD_CLASS} />
+        </Field>
+        <Field icon={Frame}>
+          <input type="number" min="0" value={details.carpet_area} onChange={(event) => updateField('carpet_area', event.target.value)} placeholder={t('property.form.carpetPh')} className={FIELD_CLASS} />
+        </Field>
         {/* Hidden for an apartment, which has no land area of its own. */}
         {details.property_type !== 'APARTMENT' && (
-          <input type="number" min="0" value={details.land_area} onChange={(event) => updateField('land_area', event.target.value)} placeholder={t('property.form.landPh')} className={FIELD_CLASS} />
+          <Field icon={LandPlot}>
+            <input type="number" min="0" value={details.land_area} onChange={(event) => updateField('land_area', event.target.value)} placeholder={t('property.form.landPh')} className={FIELD_CLASS} />
+          </Field>
         )}
-        <select value={details.floor_type || ''} onChange={(event) => updateField('floor_type', event.target.value)} className={FIELD_CLASS}>
-          <option value="">{t('cps.selectField', { label: t('dash.common.floors') })}</option>
-          {floorOptionsForCountry(details.country).map((option) => (
-            <option key={option.value} value={option.value}>{floorTypeLabel(option.value)}</option>
-          ))}
-        </select>
-        <input type="number" min="0" value={details.age_years} onChange={(event) => updateField('age_years', event.target.value)} placeholder={t('property.form.agePh')} className={FIELD_CLASS} />
+        <Field icon={Layers}>
+          <select value={details.floor_type || ''} onChange={(event) => updateField('floor_type', event.target.value)} className={SELECT_CLASS}>
+            <option value="">{t('cps.selectField', { label: t('dash.common.floors') })}</option>
+            {floorOptionsForCountry(details.country).map((option) => (
+              <option key={option.value} value={option.value}>{floorTypeLabel(option.value)}</option>
+            ))}
+          </select>
+        </Field>
+        <Field icon={CalendarClock}>
+          <input type="number" min="0" value={details.age_years} onChange={(event) => updateField('age_years', event.target.value)} placeholder={t('property.form.agePh')} className={FIELD_CLASS} />
+        </Field>
 
-        <select value={details.furnishing} onChange={(event) => updateField('furnishing', event.target.value)} className={FIELD_CLASS}>
-          <option value="">{t('property.form.selectFurnishing')}</option>
-          {FURNISHING_TYPES.map((type) => (
-            <option key={type} value={type}>{t(`property.furnishing.${type}`)}</option>
-          ))}
-        </select>
-        <select value={details.facing} onChange={(event) => updateField('facing', event.target.value)} className={FIELD_CLASS}>
-          <option value="">{t('property.form.selectFacing')}</option>
-          {FACING_TYPES.map((type) => (
-            <option key={type} value={type}>{facingLabel(t, type, td)}</option>
-          ))}
-        </select>
+        <Field icon={Sofa}>
+          <select value={details.furnishing} onChange={(event) => updateField('furnishing', event.target.value)} className={SELECT_CLASS}>
+            <option value="">{t('property.form.selectFurnishing')}</option>
+            {FURNISHING_TYPES.map((type) => (
+              <option key={type} value={type}>{t(`property.furnishing.${type}`)}</option>
+            ))}
+          </select>
+        </Field>
+        <Field icon={Compass}>
+          <select value={details.facing} onChange={(event) => updateField('facing', event.target.value)} className={SELECT_CLASS}>
+            <option value="">{t('property.form.selectFacing')}</option>
+            {FACING_TYPES.map((type) => (
+              <option key={type} value={type}>{facingLabel(t, type, td)}</option>
+            ))}
+          </select>
+        </Field>
 
         {/* Optional link to a project the seller already has here. The list is
             whatever the dashboard passed in; the server re-checks ownership. */}
         {projects.length > 0 && (
-          <select
-            value={details.source_project_id}
-            onChange={(event) => updateField('source_project_id', event.target.value)}
-            className={`${FIELD_CLASS} md:col-span-2`}
-          >
-            <option value="">{t('property.form.noSourceProject')}</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>{td(project.title)}</option>
-            ))}
-          </select>
+          <Field icon={Link2} wide>
+            <select
+              value={details.source_project_id}
+              onChange={(event) => updateField('source_project_id', event.target.value)}
+              className={SELECT_CLASS}
+            >
+              <option value="">{t('property.form.noSourceProject')}</option>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>{td(project.title)}</option>
+              ))}
+            </select>
+          </Field>
         )}
 
-        <label className="flex min-h-20 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-ocbrand-200 bg-ocbrand-50/40 px-3 py-3 text-center text-[13px] font-semibold text-oc-deep transition hover:border-ocbrand-400 hover:bg-ocbrand-50">
-          <input type="file" accept="image/*" onChange={(event) => uploadCover(event.target.files?.[0])} className="sr-only" />
-          {coverImageUrl ? t('property.form.coverSet') : t('property.form.uploadCover')}
-          <span className="mt-1 text-[11px] font-medium text-oc-faint">{t('property.form.coverNote')}</span>
-        </label>
-        <label className="flex min-h-20 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-ocbrand-200 bg-ocbrand-50/40 px-3 py-3 text-center text-[13px] font-semibold text-oc-deep transition hover:border-ocbrand-400 hover:bg-ocbrand-50">
-          <input type="file" accept="image/*" multiple onChange={(event) => uploadGallery(event.target.files)} className="sr-only" />
-          {t('property.form.uploadGallery')}
-          <span className="mt-1 text-[11px] font-medium text-oc-faint">{t('property.form.galleryNote')}</span>
-        </label>
-        {/* One optional walkthrough video, in the same tile style as the two
-            image controls above so nothing about this form is redesigned. */}
-        <label className="flex min-h-20 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-ocbrand-200 bg-ocbrand-50/40 px-3 py-3 text-center text-[13px] font-semibold text-oc-deep transition hover:border-ocbrand-400 hover:bg-ocbrand-50">
-          <input type="file" accept="video/mp4,video/quicktime,video/webm" onChange={(event) => uploadVideo(event.target.files?.[0])} className="sr-only" />
-          {videoUrl ? t('property.form.videoSet') : t('property.form.uploadVideo')}
-          <span className="mt-1 text-[11px] font-medium text-oc-faint">{t('property.form.videoNote')}</span>
-        </label>
+        {/* The three uploads side by side wherever the width allows. */}
+        <div className="grid min-w-0 gap-2.5 md:col-span-2 lg:col-span-3 md:grid-cols-3">
+          <UploadTile
+            icon={ImageIcon}
+            title={coverImageUrl ? t('property.form.coverSet') : t('property.form.uploadCover')}
+            note={t('property.form.coverNote')}
+            state={uploads.cover}
+            busyLabel={t('property.upload.uploading.cover')}
+            failedLabel={t('property.upload.failed.cover')}
+            onRetry={() => retryUpload('cover')}
+          >
+            <input type="file" accept="image/*" disabled={uploads.cover.status === 'uploading'} onChange={pickFiles('cover')} className="sr-only" />
+          </UploadTile>
+          <UploadTile
+            icon={Images}
+            title={t('property.form.uploadGallery')}
+            note={t('property.form.galleryNote')}
+            state={uploads.gallery}
+            busyLabel={t('property.upload.uploading.gallery')}
+            failedLabel={t('property.upload.failed.gallery')}
+            onRetry={() => retryUpload('gallery')}
+          >
+            <input type="file" accept="image/*" multiple disabled={uploads.gallery.status === 'uploading'} onChange={pickFiles('gallery')} className="sr-only" />
+          </UploadTile>
+          {/* One optional walkthrough video, in the same tile style as the two image controls. */}
+          <UploadTile
+            icon={Video}
+            title={videoUrl ? t('property.form.videoSet') : t('property.form.uploadVideo')}
+            note={t('property.form.videoNote')}
+            state={uploads.video}
+            busyLabel={t('property.upload.uploading.video')}
+            failedLabel={t('property.upload.failed.video')}
+            onRetry={() => retryUpload('video')}
+          >
+            <input type="file" accept="video/mp4,video/quicktime,video/webm" disabled={uploads.video.status === 'uploading'} onChange={pickFiles('video')} className="sr-only" />
+          </UploadTile>
+        </div>
 
         {(coverImageUrl || galleryUrls.length > 0) && (
-          <div className="flex flex-wrap gap-2 md:col-span-2">
+          <div className="flex flex-wrap gap-2 md:col-span-2 lg:col-span-3">
             {coverImageUrl && (
               <div className="relative">
                 <SmartImage src={imageUrl(coverImageUrl)} alt="" className="h-16 w-24 rounded-lg border-2 border-oc-green object-cover" />
@@ -485,11 +641,11 @@ export default function PropertyForm({
           </div>
         )}
 
-        <div className={`grid gap-2 md:col-span-2 ${canPublish ? 'sm:grid-cols-2' : ''}`}>
+        <div className={`grid gap-2.5 md:col-span-2 lg:col-span-3 ${canPublish ? 'sm:grid-cols-2' : ''}`}>
           <button
             value="save"
             disabled={Boolean(saving) || uploading}
-            className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+            className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${
               canPublish
                 ? 'border border-oc-line bg-white text-oc-ink hover:bg-oc-sunken'
                 : 'bg-oc-green text-white shadow-[0_11px_25px_rgba(18,107,69,.18)] hover:-translate-y-0.5 hover:bg-oc-deep'
@@ -509,7 +665,7 @@ export default function PropertyForm({
             <button
               value="publish"
               disabled={Boolean(saving) || uploading}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-oc-green px-4 text-sm font-bold text-white shadow-[0_11px_25px_rgba(18,107,69,.18)] transition hover:-translate-y-0.5 hover:bg-oc-deep disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-oc-green px-4 text-sm font-bold text-white shadow-[0_11px_25px_rgba(18,107,69,.18)] transition hover:-translate-y-0.5 hover:bg-oc-deep disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving === 'publish' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               {saving === 'publish' ? t('property.form.saving') : t('property.form.saveAndPublish')}

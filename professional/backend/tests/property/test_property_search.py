@@ -132,8 +132,10 @@ def test_search_spans_every_locality_and_shows_only_others_listings_for_sale(
     card = next(row for row in search(buyer, localities=["Madhapur"]).json()["listings"] if row["id"] == flat["id"])
     assert not CONTACT_KEYS & set(card)
     assert card["locality"] == "Madhapur" and card["property_reference"].startswith("BY-")
-    assert (card["city"], card["pincode"], card["price"], card["bedrooms"], card["bathrooms"]) == (
-        "Hyderabad", "500081", 7500000.0, 2, 2,
+    # No pincode on a card until a request between buyer and seller is accepted.
+    assert "pincode" not in card
+    assert (card["city"], card["state"], card["price"], card["bedrooms"], card["bathrooms"]) == (
+        "Hyderabad", "Telangana", 7500000.0, 2, 2,
     )  # fmt: skip
     assert "9876500001" not in everything.text and "Sunrise Towers, Madhapur" not in everything.text
 
@@ -372,7 +374,7 @@ KARIMNAGAR = {**MADHAPUR, "title": "Karimnagar house", "city": "Karimnagar", "pi
 
 def cards(answer: Any) -> list[tuple[str, str | None, str | None]]:
     assert answer.status_code == 200, answer.text
-    return [(card["title"], card["locality"], card["pincode"]) for card in answer.json()["listings"]]
+    return [(card["title"], card["locality"], card.get("pincode")) for card in answer.json()["listings"]]
 
 
 @pytest.fixture
@@ -391,22 +393,22 @@ def branches(client: TestClient, database: Session) -> Person:
 
 def test_case_a_the_branch_and_its_pincode_find_the_listing(branches: Person) -> None:
     found = cards(search(branches, city="Hyderabad", localities=["Gachibowli|500032"]))
-    assert ("Gachibowli flat", "Gachibowli", "500032") in found
+    assert ("Gachibowli flat", "Gachibowli", None) in found
 
 
 def test_case_b_the_same_pincode_finds_other_branches_with_the_named_one_first(branches: Person) -> None:
     found = cards(search(branches, city="Hyderabad", localities=["Gachibowli|500032"]))
-    assert found[0] == ("Gachibowli flat", "Gachibowli", "500032")
+    assert found[0] == ("Gachibowli flat", "Gachibowli", None)
     # Each card shows its own place, not the chip's name.
-    assert ("Manuu flat", "Manuu", "500032") in found
+    assert ("Manuu flat", "Manuu", None) in found
     # Without the pincode, a name keeps to the place and the city.
     assert titles(search(branches, city="Hyderabad", localities=["Gachibowli"])) == ["Gachibowli flat"]
 
 
 def test_case_c_an_own_address_or_a_changed_city_is_still_found_by_pincode(branches: Person) -> None:
     found = cards(search(branches, city="Hyderabad", localities=["Gachibowli|500032"]))
-    assert ("Own address flat", "Lake View Towers", "500032") in found
-    assert ("Hyderabad typed flat", "Green Meadows", "500032") in found
+    assert ("Own address flat", "Lake View Towers", None) in found
+    assert ("Hyderabad typed flat", "Green Meadows", None) in found
     assert len(found) == 4
 
 

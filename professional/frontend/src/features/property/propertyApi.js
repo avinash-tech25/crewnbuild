@@ -39,6 +39,9 @@ export const propertyApi = baseApi.injectEndpoints({
     // repeated `localities` and `bhk` words are written here, as FastAPI reads them.
     propertySearch: build.query({ query: (filters) => ({ url: '/property-listings/search', params: searchParams(filters) }) }),
     propertyLocalities: build.query({ query: ({ text, city }) => ({ url: '/property-listings/localities', params: searchParams({ q: text, city }) }) }),
+    // The shared address: the signed-out preview, and the full listing once signed in.
+    publicProperty: build.query({ query: (reference) => ({ url: `/property-listings/public/${encodeURIComponent(reference)}` }) }),
+    listingByReference: build.query({ query: (reference) => ({ url: `/property-listings/reference/${encodeURIComponent(reference)}` }) }),
     propertyOwnerContact: build.mutation({
       query: ({ listingId, phone }) => ({ url: `/property-listings/${listingId}/owner-contact`, method: 'POST', data: { phone } }),
     }),
@@ -106,3 +109,10 @@ export const suggestPropertyLocalities = (text, city = '') => runQuery(endpoints
  * Rate limited and recorded on the server; the number is never on a list or a card.
  */
 export const revealOwnerContact = (listingId, phone) => runMutation(endpoints.propertyOwnerContact, { listingId, phone })
+/**
+ * A listing's shared address (/property/SE-<code>), signed out: a published listing for
+ * sale with no address, seller, contact or ids; its `photos` are public addresses.
+ */
+export const fetchPublicProperty = (reference) => runQuery(endpoints.publicProperty, reference)
+/** The same listing in full, signed in: the detail endpoint's answer and rules. */
+export const fetchPropertyByReference = (reference) => runQuery(endpoints.listingByReference, reference)

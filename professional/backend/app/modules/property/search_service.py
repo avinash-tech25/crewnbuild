@@ -9,7 +9,8 @@ chosen locality may carry its pincode ("Madhapur|500081"); a listing matches it 
 pincode is that pincode or the name appears in its address or city.
 
 A card carries what the Buy tab shows and nothing more: no street address, no seller
-phone or e-mail. A suggestion is locality-level only: the address parts that hold a
+phone or e-mail, and the pincode only once a request between buyer and seller is
+accepted (city and state always). A suggestion is locality-level only: the address parts that hold a
 digit (house, flat or plot numbers) are never suggested, so typing cannot reveal a
 seller's street address; India Post names with a digit are left out too. When India Post
 is slow or down the listing suggestions are still returned (`india_post: "unavailable"`).
@@ -23,6 +24,7 @@ from fastapi import HTTPException
 
 from app.integrations.india_post import post_office_search
 from app.modules.identity.models import User
+from app.modules.projects.people import accepted_request_between
 from app.modules.property.city_names import canonical_city, city_districts, city_key, city_state
 from app.modules.property.models import BUY_REFERENCE_PREFIX, PropertyListing
 from app.modules.property.search_repository import PropertySearchRepository
@@ -110,10 +112,12 @@ def matched_locality(listing: PropertyListing, localities: list[Locality]) -> st
     return next((name for name, pincode in localities if pincode and pincode == listing_pincode), None)
 
 
-def search_card(listing: PropertyListing, localities: list[Locality]) -> dict[str, Any]:
-    """One listing as a Buy card: no address, no seller contact, no seller id."""
+def search_card(listing: PropertyListing, localities: list[Locality], show_pincode: bool = False) -> dict[str, Any]:
+    """One listing as a Buy card: no address, no seller contact, no seller id; the
+    pincode only with `show_pincode` (an accepted request between buyer and seller, the
+    rule of the detail endpoint). City and state always."""
     images = sorted(listing.images, key=lambda item: (item.sort_order, item.created_at, item.id))
-    return {
+    card = {
         "id": listing.id,
         "property_reference": f"{BUY_REFERENCE_PREFIX}{listing.reference_code}",
         "title": listing.title,
@@ -123,7 +127,6 @@ def search_card(listing: PropertyListing, localities: list[Locality]) -> dict[st
         "locality": matched_locality(listing, localities),
         "city": listing.city,
         "state": listing.state,
-        "pincode": listing.pincode,
         "country": listing.country,
         "price": float(listing.price or 0),
         "is_negotiable": listing.is_negotiable,
@@ -137,6 +140,10 @@ def search_card(listing: PropertyListing, localities: list[Locality]) -> dict[st
         "cover_image_url": listing.cover_image_url,
         "images": [{"id": image.id, "image_url": image.image_url} for image in images],
     }
+    # Absent, not blank, until the buyer may see it (as on the detail endpoint).
+    if show_pincode:
+        card["pincode"] = listing.pincode
+    return card
 
 
 @dataclass(frozen=True)
@@ -248,8 +255,14 @@ class PropertySearchService:
         cities: dict[str, str] = {}
         for value in self.repository.cities(user.id):
             cities.setdefault(clean_text(value).casefold(), clean_text(value))
+        # The sellers on this page an accepted request links the buyer to (never the
+        # buyer's own listings: the search leaves those out).
+        sellers = {listing.seller_id for listing in listings}
+        linked = {
+            seller_id for seller_id in sellers if accepted_request_between(self.repository.database, user.id, seller_id)
+        }
         return {
-            "listings": [search_card(listing, wanted) for listing in listings],
+            "listings": [search_card(listing, wanted, listing.seller_id in linked) for listing in listings],
             "total": total,
             "page": page,
             "page_size": PAGE_SIZE,

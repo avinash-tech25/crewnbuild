@@ -159,6 +159,8 @@ export function ListCard({
   meta = null,
   secondary = null,
   primary = null,
+  // Optional: one small action in the header's top-right corner. Cards without it are unchanged.
+  headerAction = null,
   onClick,
   highlighted = false,
   // Shown but not available (busy elsewhere, say): the body is dimmed, the actions are not.
@@ -200,6 +202,7 @@ export function ListCard({
           </h3>
           {subtitle && <p className="mt-0.5 truncate text-xs text-oc-muted" title={textOf(subtitle)}>{subtitle}</p>}
         </div>
+        {headerAction && <div data-card-part="header-action" className="shrink-0">{headerAction}</div>}
       </header>
 
       <div data-card-part="body" className={`mt-3 flex min-w-0 flex-col gap-2 ${dimmed ? 'opacity-50 blur-[0.5px]' : ''}`}>

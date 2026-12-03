@@ -19,6 +19,7 @@ import { Loader2, Pencil, Plus, Search, Send, Store } from 'lucide-react'
 import SellListingCard from './SellListingCard.jsx'
 import { CardGrid } from '../../../shared/ui/ListCard.jsx'
 import PropertyDetailPanel from './PropertyDetailPanel.jsx'
+import { PropertyShareActions } from './PropertyId.jsx'
 import PropertyForm from './PropertyForm.jsx'
 import BuySearchPanel from './BuySearchPanel.jsx'
 import BudgetInWords from '../../../shared/ui/BudgetInWords.jsx'
@@ -36,7 +37,7 @@ import {
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { useProfileGate, useResumeGatedAction } from '../../../shared/hooks/useProfileGate.js'
 
-// The House Owner's compact cards take the size of the House Owner's project cards
+// The compact cards (House Owner and Builder alike) take the size of the House Owner's project cards
 // (OWNER_PROJECT_CARD_SIZE in OwnerProjectViews.jsx): the same gaps, padding, 40px
 // round photo, spacing and 28px buttons.
 const COMPACT_CARD_SIZE = [
@@ -46,6 +47,20 @@ const COMPACT_CARD_SIZE = [
   '[&_[data-card-part=body]]:mt-2',
   '[&_[data-card-part=footer]]:mt-2 [&_[data-card-part=footer]]:border-t-0 [&_[data-card-part=footer]]:pt-0',
   '[&_[data-card-part=footer]_button]:h-7',
+].join(' ')
+
+// The compact Buy cards (House Owner and Builder alike): less padding,
+// tighter spacing, a shorter photo and Get Owner Details button. The same card and values.
+const COMPACT_BUY_CARD_SIZE = [
+  '[&_[data-card-grid]]:gap-4',
+  '[&_[data-card=list]]:p-3',
+  '[&_[data-card-part=body]]:mt-2 [&_[data-card-part=body]]:gap-1.5',
+  // Every chip whole: smaller chips that wrap (the shorter photo keeps the card's height).
+  '[&_[data-card-part=chips]]:flex-wrap [&_[data-card-part=chips]]:gap-1',
+  '[&_[data-card-part=chips]>span]:px-2 [&_[data-card-part=chips]>span]:text-[10px] [&_[data-card-part=chips]_svg]:h-3 [&_[data-card-part=chips]_svg]:w-3',
+  '[&_[data-card-part=photo]]:h-[88px] [&_[data-card-part=photo]>*]:h-[88px]',
+  '[&_[data-card-part=footer]]:mt-2 [&_[data-card-part=footer]]:pt-2',
+  '[&_[data-card-part=footer]_button]:h-9',
 ].join(' ')
 
 // Which lifecycle moves are offered as a button, per status. The server owns the
@@ -72,8 +87,8 @@ export default function PropertyBuySellHub({
   onTabChange,
   projects = [],
   defaultCountry = 'India',
-  // The House Owner's layout (the reference design): the compact listing cards.
-  // The Builder's page omits it and is unchanged.
+  // The compact layout (the reference design): compact listing cards and filters.
+  // The House Owner's and the Builder's dashboards both pass it.
   compact = false,
 }) {
   const { t, td } = useLanguage()
@@ -296,7 +311,11 @@ export default function PropertyBuySellHub({
       {/* ------------------------------------------------------------- BUY */}
       {/* City, up to three localities, filters and results: BuySearchPanel. A card
           opens the same detail panel as before (openDetail). */}
-      {activeTab === 'buy' && <BuySearchPanel onOpenListing={openDetail} />}
+      {activeTab === 'buy' && (
+        <div className={compact ? COMPACT_BUY_CARD_SIZE : undefined}>
+          <BuySearchPanel onOpenListing={openDetail} compact={compact} />
+        </div>
+      )}
 
       {/* ------------------------------------------------------------ SELL */}
       {activeTab === 'sell' && (
@@ -401,6 +420,8 @@ export default function PropertyBuySellHub({
                 >
                   {t('dash.common.delete')}
                 </button>
+                {/* The listing's one address, for the seller to pass on. */}
+                <PropertyShareActions listing={openListing} />
               </div>
             ) : activeTab === 'buy' ? (
               <div className="flex w-full flex-wrap items-center gap-2">

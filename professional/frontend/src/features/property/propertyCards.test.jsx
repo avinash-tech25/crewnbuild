@@ -9,6 +9,7 @@ import { installFakeServer } from '../../test/fakeServer.js'
 import { renderApp, signedInAs } from '../../test/renderApp.jsx'
 import { expectUniformCards } from '../../test/cards.js'
 import { OWNER, ownerDashboardServer } from '../owner/ownerTestData.js'
+import { BUILDER, builderDashboardServer } from '../builder/builderTestData.js'
 
 const FIND = { timeout: 15000 }
 
@@ -144,5 +145,36 @@ describe('Buy & Sell cards', () => {
     const [card] = expectUniformCards(await screen.findByTestId('property-feed-cards', {}, FIND))
     expect(within(card).getByRole('button', { name: /Get Owner Details/ })).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: /Add photos/ })).toBeNull()
+  })
+})
+
+describe("the Builder's Buy & Sell, the same as the House Owner's", () => {
+  it('gives the Builder the same compact Sell cards: photo beside the title, every chip whole, Add photos', async () => {
+    const user = userEvent.setup()
+    installFakeServer(builderDashboardServer({
+      'GET /property-listings/mine': { data: [listing(1, { is_mine: true, seller_id: BUILDER.id, bathrooms: 3, is_negotiable: true })] },
+    }))
+    renderApp('/contractor/buy-sell?tab=sell', { auth: signedInAs(BUILDER) })
+    const [card] = expectUniformCards(await screen.findByTestId('property-my-cards', {}, FIND))
+    expect(card.querySelector('[data-card-part="header"] > [data-card-part="avatar"]')).not.toBeNull()
+    // The chips wrap rather than being cut, as on the House Owner's cards.
+    expect(card.querySelector('[data-card-part="chips"]').className).toMatch(/flex-wrap/)
+    expect(within(card).getByText('For sale')).toBeInTheDocument()
+    expect(within(card).getByText('3 Bath')).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: /Add photos/ }))
+    expect(await screen.findByRole('dialog', {}, FIND)).toBeInTheDocument()
+  })
+
+  it('gives the Builder the same compact Buy cards and filter panel', async () => {
+    installFakeServer(builderDashboardServer({
+      'GET /property-listings/search': { data: { total: 1, page: 1, page_size: 24, cities: [], listings: [listing(1)] } },
+    }))
+    renderApp('/contractor/buy-sell?tab=buy&searched=1', { auth: signedInAs(BUILDER) })
+    const grid = await screen.findByTestId('property-feed-cards', {}, FIND)
+    const [card] = expectUniformCards(grid)
+    expect(within(card).getByRole('button', { name: /Get Owner Details/ })).toBeInTheDocument()
+    // The compact sizes wrap the Buy tab exactly as on the House Owner's page.
+    expect(grid.closest('[class*="data-card-part=photo"]')).not.toBeNull()
+    expect(screen.getByTestId('buy-filters').className).toMatch(/\bp-3\b/)
   })
 })

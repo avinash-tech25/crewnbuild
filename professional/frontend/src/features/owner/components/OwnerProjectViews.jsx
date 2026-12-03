@@ -1,10 +1,11 @@
 import { DisclaimerNote } from '../../../shared/ui/DisclaimerNote.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  AlertTriangle, Building2, Calculator, Calendar, CalendarCheck, CalendarDays, CheckCircle2, Clock3, Coins, FileText, Globe2, Handshake,
-  HardHat, Home, IndianRupee, LandPlot, Layers, MapPin, Pencil, Plus, RotateCw, Save, Trash2, X,
+  AlertTriangle, AlignLeft, Banknote, Building2, Calculator, Calendar, CalendarCheck, CalendarDays, CheckCircle2, CirclePlus, Clock3, CloudUpload, Coins, FileText, Flag,
+  Globe2, Handshake, HardHat, Home, IndianRupee, LandPlot, Landmark, Layers, Map as MapIcon, MapPin, MapPinned, Pencil, Plus, RotateCw, Save, SquarePlus, Trash2, X,
 } from 'lucide-react'
 import PincodeAreaHint from '../../../shared/ui/PincodeAreaHint.jsx'
+import { FIELD_CONTROL, IconField, SELECT_CONTROL } from '../../../shared/ui/IconField.jsx'
 import BudgetInWords from '../../../shared/ui/BudgetInWords.jsx'
 import StatusPill from '../../../shared/dashboard/StatusPill.jsx'
 import { CardAvatar, CardChip, CardGrid, CardStatus, ListCard, cardButtonClass } from '../../../shared/ui/ListCard.jsx'
@@ -226,10 +227,6 @@ export function ProjectForm({ onProjectCreated, defaultCountry: accountCountry =
     // selectPincodeBranch only writes state; listing it would re-run every render.
   }, [onlyBranch, selectedPincodeBranch])
 
-  const locationFieldClass = (invalid, extraClass = '') => `${extraClass} rounded-xl border px-3 py-2 text-sm outline-none ${
-    invalid ? 'border-red-500 bg-red-50 ring-1 ring-red-200 focus:border-red-500' : 'border-oc-line focus:border-ocbrand-400'
-  }`
-
   // Always the values in the form right now: read at click time, never cached,
   // so changing a field and asking again returns a figure for the new values.
   const requestEstimate = async () => {
@@ -396,52 +393,69 @@ export function ProjectForm({ onProjectCreated, defaultCountry: accountCountry =
     [t('site.estimate.result.duration'), t('site.estimate.result.days', { days: estimateResult.estimated_duration_days })],
   ] : []
 
+  // A panel heading on a light-green band: the Create Project form and Get Estimate.
+  const panelHeading = (Icon, title) => (
+    <h3 className="mb-3 flex min-w-0 items-center gap-2.5 rounded-xl bg-oc-mint/70 px-2.5 py-2 font-display text-base font-bold text-oc-ink sm:text-lg">
+      <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white text-oc-green ring-1 ring-ocbrand-100">
+        <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+      </span>
+      <span className="min-w-0 truncate">{title}</span>
+    </h3>
+  )
+  const panelClass = 'min-w-0 rounded-2xl border bg-white p-3 shadow-[0_14px_40px_-30px_rgba(15,23,42,0.35)] sm:p-4'
+
   return (
-    <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_330px]">
-    <Card title={t('dash.common.createProject')} icon={Home}>
-      <form onSubmit={submitProject} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px]">
+    <section className={`${panelClass} border-oc-line`}>
+      {panelHeading(SquarePlus, t('dash.common.createProject'))}
+      <form onSubmit={submitProject} className="grid grid-cols-1 items-start gap-2.5 md:grid-cols-2">
         {projectFormMessage && (
           <div className="rounded-xl border border-oc-line bg-oc-mint px-4 py-3 text-sm font-semibold text-oc-deep md:col-span-2">
             {projectFormMessage}
           </div>
         )}
-        <div className="md:col-span-2">
-          <p className="flex items-center gap-2 font-display text-sm font-extrabold text-oc-ink">
-            <Globe2 className="h-4 w-4 text-oc-green" /> {t('dash.owner.projectForm.location')}
-          </p>
-          <p className="mt-0.5 text-xs font-medium text-oc-muted">{t('dash.owner.projectForm.where')}</p>
+        <div className="flex items-start gap-2 md:col-span-2">
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-oc-green" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="font-display text-sm font-extrabold text-oc-ink">{t('dash.owner.projectForm.location')}</p>
+            <p className="text-xs font-medium text-oc-muted">{t('dash.owner.projectForm.where')}</p>
+          </div>
         </div>
         {/* Pincode -> (Country) -> State -> Postal branch -> City -> Address.
             The pincode is entered first; it sets the country by its format and
             fills State and City from the postal lookup. The State, branch and
             City are checked against the India Post result for the pincode; a
             mismatch is shown in red and blocks Create. */}
-        <div>
-          <input
-            required
-            value={projectDetails.pincode}
-            onChange={(event) => handlePincodeChange(event.target.value)}
-            placeholder={t('dash.common.pincode')}
-            aria-invalid={stateMismatch}
-            className={locationFieldClass(stateMismatch, 'w-full')}
-          />
+        <div className="min-w-0">
+          <IconField icon={MapPin} invalid={stateMismatch}>
+            <input
+              required
+              value={projectDetails.pincode}
+              onChange={(event) => handlePincodeChange(event.target.value)}
+              placeholder={t('dash.common.pincode')}
+              aria-invalid={stateMismatch}
+              className={FIELD_CONTROL}
+            />
+          </IconField>
           {stateMismatch && <p role="alert" className="mt-1 text-[11px] font-semibold text-red-600">{t('location.stateMismatch')}</p>}
         </div>
-        <select
-          value={projectDetails.project_country}
-          onChange={(event) => handleCountryChange(event.target.value)}
-          className="rounded-xl border border-oc-line px-3 py-2 text-sm outline-none focus:border-ocbrand-400"
-        >
-          {PROJECT_COUNTRIES.map((country) => (
-            <option key={country.value} value={country.value}>{countryText(country.value, t) || country.label}</option>
-          ))}
-        </select>
-        <div>
+        <IconField icon={Flag}>
+          <select
+            value={projectDetails.project_country}
+            onChange={(event) => handleCountryChange(event.target.value)}
+            className={SELECT_CONTROL}
+          >
+            {PROJECT_COUNTRIES.map((country) => (
+              <option key={country.value} value={country.value}>{countryText(country.value, t) || country.label}</option>
+            ))}
+          </select>
+        </IconField>
+        <IconField icon={MapIcon} invalid={stateMismatch || missingState}>
           <select
             value={projectDetails.project_state}
             onChange={(event) => handleStateChange(event.target.value)}
             aria-invalid={stateMismatch || missingState}
-            className={locationFieldClass(stateMismatch || missingState, 'w-full')}
+            className={SELECT_CONTROL}
           >
             <option value="">{t('dash.owner.projectForm.selectState')}</option>
             {/* The stored value stays the English place name; only the option's
@@ -450,25 +464,27 @@ export function ProjectForm({ onProjectCreated, defaultCountry: accountCountry =
               <option key={state} value={state}>{td(state)}</option>
             ))}
           </select>
-        </div>
+        </IconField>
         {isIndiaProject && (
-          <div>
-            <select
-              value={selectedPincodeBranch?.name || ''}
-              onChange={(event) => {
-                const branch = lookupBranches.find((item) => item.name === event.target.value)
-                if (branch) selectPincodeBranch(branch)
-              }}
-              disabled={!branchesSelectable}
-              aria-label={t('location.branch')}
-              aria-invalid={branchMismatch || missingBranch}
-              className={locationFieldClass(branchMismatch || missingBranch, 'w-full disabled:cursor-not-allowed disabled:bg-oc-sunken disabled:opacity-60')}
-            >
-              <option value="">{t('location.selectBranch')}</option>
-              {(branchesSelectable ? lookupBranches : []).map((branch) => (
-                <option key={`${branch.pincode}-${branch.name}`} value={branch.name}>{td(branch.name)}</option>
-              ))}
-            </select>
+          <div className="min-w-0">
+            <IconField icon={Landmark} invalid={branchMismatch || missingBranch}>
+              <select
+                value={selectedPincodeBranch?.name || ''}
+                onChange={(event) => {
+                  const branch = lookupBranches.find((item) => item.name === event.target.value)
+                  if (branch) selectPincodeBranch(branch)
+                }}
+                disabled={!branchesSelectable}
+                aria-label={t('location.branch')}
+                aria-invalid={branchMismatch || missingBranch}
+                className={SELECT_CONTROL}
+              >
+                <option value="">{t('location.selectBranch')}</option>
+                {(branchesSelectable ? lookupBranches : []).map((branch) => (
+                  <option key={`${branch.pincode}-${branch.name}`} value={branch.name}>{td(branch.name)}</option>
+                ))}
+              </select>
+            </IconField>
             {branchMismatch && <p role="alert" className="mt-1 text-[11px] font-semibold text-red-600">{t('location.branchMismatch')}</p>}
           </div>
         )}
@@ -478,7 +494,7 @@ export function ProjectForm({ onProjectCreated, defaultCountry: accountCountry =
             choice shows in the Postal branch field. Outside India, the
             existing lookup line. */}
         {(!isIndiaProject || pincodeLookupState.status !== 'success' || (branchesSelectable && !selectedPincodeBranch)) && (
-          <div className="md:col-span-2 -mt-2 empty:hidden">
+          <div className="md:col-span-2 -mt-1.5 empty:hidden">
             <PincodeAreaHint
               lookupState={pincodeLookupState}
               selectedBranch={selectedPincodeBranch}
@@ -486,88 +502,118 @@ export function ProjectForm({ onProjectCreated, defaultCountry: accountCountry =
             />
           </div>
         )}
-        <div>
-          <select
-            value={projectDetails.project_city}
-            onChange={(event) => handleCityChange(event.target.value)}
-            disabled={!projectDetails.project_state}
-            aria-invalid={cityMismatch || missingCity}
-            className={locationFieldClass(cityMismatch || missingCity, 'w-full disabled:cursor-not-allowed disabled:bg-oc-sunken disabled:opacity-60')}
-          >
-            <option value="">{t('dash.owner.projectForm.selectCity')}</option>
-            {cityOptions.map((city) => (
-              <option key={city} value={city}>{td(city)}</option>
-            ))}
-          </select>
+        <div className="min-w-0">
+          <IconField icon={Building2} invalid={cityMismatch || missingCity}>
+            <select
+              value={projectDetails.project_city}
+              onChange={(event) => handleCityChange(event.target.value)}
+              disabled={!projectDetails.project_state}
+              aria-invalid={cityMismatch || missingCity}
+              className={SELECT_CONTROL}
+            >
+              <option value="">{t('dash.owner.projectForm.selectCity')}</option>
+              {cityOptions.map((city) => (
+                <option key={city} value={city}>{td(city)}</option>
+              ))}
+            </select>
+          </IconField>
           {cityMismatch && <p role="alert" className="mt-1 text-[11px] font-semibold text-red-600">{t('location.cityMismatch')}</p>}
         </div>
-        <input required value={projectDetails.address} onChange={(event) => updateProjectField('address', event.target.value)} placeholder={t('dash.owner.projectForm.addressPh')} className="rounded-xl border border-oc-line px-3 py-2 text-sm outline-none focus:border-ocbrand-400" />
-        <input required value={projectDetails.title} onChange={(event) => updateProjectField('title', event.target.value)} placeholder={t('dash.owner.projectForm.titlePh')} className="rounded-xl border border-oc-line px-3 py-2 text-sm outline-none focus:border-ocbrand-400 md:col-span-2" />
-        <textarea required value={projectDetails.description} onChange={(event) => updateProjectField('description', event.target.value)} placeholder={t('dash.owner.projectForm.descriptionPh')} className="min-h-24 rounded-xl border border-oc-line px-3 py-2 text-sm outline-none focus:border-ocbrand-400 md:col-span-2" />
-        <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-ocbrand-200 bg-ocbrand-50/40 px-3 py-4 text-center text-sm font-semibold text-oc-deep md:col-span-2">
+        <IconField icon={MapPinned}>
+          <input required value={projectDetails.address} onChange={(event) => updateProjectField('address', event.target.value)} placeholder={t('dash.owner.projectForm.addressPh')} className={FIELD_CONTROL} />
+        </IconField>
+        <IconField icon={FileText} className="md:col-span-2">
+          <input required value={projectDetails.title} onChange={(event) => updateProjectField('title', event.target.value)} placeholder={t('dash.owner.projectForm.titlePh')} className={FIELD_CONTROL} />
+        </IconField>
+        <IconField icon={AlignLeft} tall className="md:col-span-2">
+          <textarea required value={projectDetails.description} onChange={(event) => updateProjectField('description', event.target.value)} placeholder={t('dash.owner.projectForm.descriptionPh')} className={`${FIELD_CONTROL} !h-auto min-h-[4.5rem] resize-y py-2`} />
+        </IconField>
+        <label className="flex min-w-0 cursor-pointer items-center justify-center gap-3 rounded-xl border border-dashed border-ocbrand-200 bg-ocbrand-50/40 px-3 py-3 text-start transition focus-within:border-ocbrand-400 focus-within:ring-2 focus-within:ring-ocbrand-100 hover:border-ocbrand-400 hover:bg-ocbrand-50 md:col-span-2">
           <input
             type="file"
             accept="image/*"
             onChange={(event) => setProjectImageFile(event.target.files?.[0] || null)}
             className="sr-only"
           />
-          {projectImageFile ? projectImageFile.name : t('dash.owner.projectForm.uploadImage')}
-          <span className="mt-1 text-xs font-medium text-oc-faint">{t('dash.owner.projectForm.imageNote')}</span>
+          <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-oc-mint text-oc-green">
+            <CloudUpload className="h-5 w-5" strokeWidth={1.75} />
+          </span>
+          <span className="min-w-0">
+            <span className="block break-words text-sm font-bold text-oc-deep">{projectImageFile ? projectImageFile.name : t('dash.owner.projectForm.uploadImage')}</span>
+            <span className="block text-xs font-medium text-oc-muted">{t('dash.owner.projectForm.imageNote')}</span>
+          </span>
         </label>
-        <select value={projectDetails.construction_type} onChange={(event) => updateProjectField('construction_type', event.target.value)} className="rounded-xl border border-oc-line px-3 py-2 text-sm">
-          <option value="CONTRACTOR">{t('dash.owner.projectForm.hireBuilder')}</option>
-          <option value="SELF_CONSTRUCTION">{t('dash.owner.profile.selfConstruction')}</option>
-        </select>
-        <select value={projectDetails.building_type} onChange={(event) => updateProjectField('building_type', event.target.value)} className="rounded-xl border border-oc-line px-3 py-2 text-sm">
-          <option value="RESIDENTIAL">{t('dash.common.residential')}</option>
-          <option value="COMMERCIAL">{t('dash.common.commercial')}</option>
-        </select>
-        <input type="number" value={projectDetails.land_area} onChange={(event) => updateProjectField('land_area', event.target.value)} placeholder={t('dash.owner.projectForm.plotAreaPh')} className="rounded-xl border border-oc-line px-3 py-2 text-sm outline-none focus:border-ocbrand-400" />
-        <select value={projectDetails.floor_type || ''} onChange={(event) => updateProjectField('floor_type', event.target.value)} className="rounded-xl border border-oc-line px-3 py-2 text-sm outline-none focus:border-ocbrand-400">
-          <option value="">{t('cps.selectField', { label: t('dash.common.floors') })}</option>
-          {floorOptionsForCountry(projectDetails.project_country).map((option) => (
-            <option key={option.value} value={option.value}>{floorTypeLabel(option.value)}</option>
-          ))}
-        </select>
-        <label className="block">
-          <span className="text-xs font-bold text-oc-muted">{t('dash.owner.projectDetails.startDate')}</span>
-          <input type="date" required value={projectDetails.start_date} max={projectDetails.end_date || undefined} onChange={(event) => updateProjectField('start_date', event.target.value)} className="mt-1 w-full rounded-xl border border-oc-line px-3 py-2 text-sm outline-none focus:border-ocbrand-400" />
-        </label>
-        <label className="block">
-          <span className="text-xs font-bold text-oc-muted">{t('dash.owner.projectDetails.endDate')}</span>
-          <input type="date" required value={projectDetails.end_date} min={projectDetails.start_date || undefined} onChange={(event) => updateProjectField('end_date', event.target.value)} className="mt-1 w-full rounded-xl border border-oc-line px-3 py-2 text-sm outline-none focus:border-ocbrand-400" />
-        </label>
-        <div className="md:col-span-2">
-          <input type="number" value={projectDetails.budget} onChange={(event) => updateProjectField('budget', event.target.value)} placeholder={t('dash.common.budget')} className="w-full rounded-xl border border-oc-line px-3 py-2 text-sm outline-none focus:border-ocbrand-400" />
+        <IconField icon={HardHat}>
+          <select value={projectDetails.construction_type} onChange={(event) => updateProjectField('construction_type', event.target.value)} className={SELECT_CONTROL}>
+            <option value="CONTRACTOR">{t('dash.owner.projectForm.hireBuilder')}</option>
+            <option value="SELF_CONSTRUCTION">{t('dash.owner.profile.selfConstruction')}</option>
+          </select>
+        </IconField>
+        <IconField icon={Home}>
+          <select value={projectDetails.building_type} onChange={(event) => updateProjectField('building_type', event.target.value)} className={SELECT_CONTROL}>
+            <option value="RESIDENTIAL">{t('dash.common.residential')}</option>
+            <option value="COMMERCIAL">{t('dash.common.commercial')}</option>
+          </select>
+        </IconField>
+        <IconField icon={LandPlot}>
+          <input type="number" value={projectDetails.land_area} onChange={(event) => updateProjectField('land_area', event.target.value)} placeholder={t('dash.owner.projectForm.plotAreaPh')} className={FIELD_CONTROL} />
+        </IconField>
+        <IconField icon={Layers}>
+          <select value={projectDetails.floor_type || ''} onChange={(event) => updateProjectField('floor_type', event.target.value)} className={SELECT_CONTROL}>
+            <option value="">{t('cps.selectField', { label: t('dash.common.floors') })}</option>
+            {floorOptionsForCountry(projectDetails.project_country).map((option) => (
+              <option key={option.value} value={option.value}>{floorTypeLabel(option.value)}</option>
+            ))}
+          </select>
+        </IconField>
+        {/* The date's name inside its box, so the two dates sit side by side at the
+            height of every other field. The whole box is the date's label. */}
+        <IconField as="label" icon={CalendarDays}>
+          <span className="flex shrink-0 items-center whitespace-nowrap ps-3 text-xs font-bold text-oc-muted">{t('dash.owner.projectDetails.startDate')}</span>
+          <input type="date" required value={projectDetails.start_date} max={projectDetails.end_date || undefined} onChange={(event) => updateProjectField('start_date', event.target.value)} className={FIELD_CONTROL} />
+        </IconField>
+        <IconField as="label" icon={CalendarCheck}>
+          <span className="flex shrink-0 items-center whitespace-nowrap ps-3 text-xs font-bold text-oc-muted">{t('dash.owner.projectDetails.endDate')}</span>
+          <input type="date" required value={projectDetails.end_date} min={projectDetails.start_date || undefined} onChange={(event) => updateProjectField('end_date', event.target.value)} className={FIELD_CONTROL} />
+        </IconField>
+        <div className="min-w-0 md:col-span-2">
+          <IconField icon={Banknote}>
+            <input type="number" value={projectDetails.budget} onChange={(event) => updateProjectField('budget', event.target.value)} placeholder={t('dash.common.budget')} className={FIELD_CONTROL} />
+          </IconField>
           <BudgetInWords value={projectDetails.budget} country={projectDetails.project_country || defaultCountry} />
         </div>
         <button disabled={isCreatingProject} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-oc-green px-4 text-sm font-extrabold text-white shadow-[0_11px_25px_rgba(18,107,69,.18)] transition hover:-translate-y-0.5 hover:bg-oc-deep disabled:cursor-not-allowed disabled:opacity-60 md:col-span-2">
+          <CirclePlus className="h-4 w-4" aria-hidden="true" />
           {isCreatingProject ? t('dash.owner.projectForm.creating') : t('dash.owner.projectForm.create')}
         </button>
       </form>
-    </Card>
+    </section>
 
-    {/* Get Estimate — the right-hand column of the Create Project row. It reads
-        the form state beside it and writes only to this draft; the project is
-        created by the form's own button, exactly as before. */}
-    <Card title={t('dash.owner.projectForm.getEstimate')} icon={Calculator}>
+    {/* Get Estimate — the right-hand column of the Create Project row (below it on a
+        narrow screen). It reads the form state beside it and writes only to this
+        draft; the project is created by the form's own button, exactly as before.
+        As tall as its content, and it stays in view while the form scrolls. */}
+    <section className={`${panelClass} border-ocbrand-200 lg:sticky lg:top-4`}>
+      {panelHeading(Calculator, t('dash.owner.projectForm.getEstimate'))}
       <label className="block">
-        <span className="text-[11px] font-bold text-oc-muted">{t('site.estimate.finishing')}</span>
-        <select
-          value={finishingType}
-          onChange={(event) => setFinishingType(event.target.value)}
-          className="mt-1 w-full rounded-xl border border-oc-line px-3 py-2 text-sm outline-none focus:border-ocbrand-400"
-        >
-          <option value="standard">{t('site.estimate.finStd')}</option>
-          <option value="premium">{t('site.estimate.finPrem')}</option>
-        </select>
+        <span className="text-xs font-bold text-oc-ink">{t('site.estimate.finishing')}</span>
+        <IconField icon={Layers} className="mt-1">
+          <select
+            value={finishingType}
+            onChange={(event) => setFinishingType(event.target.value)}
+            className={SELECT_CONTROL}
+          >
+            <option value="standard">{t('site.estimate.finStd')}</option>
+            <option value="premium">{t('site.estimate.finPrem')}</option>
+          </select>
+        </IconField>
       </label>
 
       <button
         type="button"
         onClick={requestEstimate}
         disabled={isEstimating}
-        className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-oc-green px-4 text-sm font-extrabold text-white transition hover:bg-oc-deep disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-oc-green px-4 text-sm font-extrabold text-white shadow-[0_11px_25px_rgba(18,107,69,.18)] transition hover:bg-oc-deep disabled:cursor-not-allowed disabled:opacity-60"
       >
         <Calculator className="h-4 w-4" />
         {isEstimating ? t('site.estimate.calculating') : t('dash.owner.projectForm.getEstimate')}
@@ -616,7 +662,7 @@ export function ProjectForm({ onProjectCreated, defaultCountry: accountCountry =
           )}
         </div>
       )}
-    </Card>
+    </section>
     </div>
   )
 }
@@ -1314,8 +1360,9 @@ export function ProjectDetailPanel({ project, ownerName, activeTab, onRequestUpd
 // The House Owner's project cards are a size more compact than the shared card:
 // 12px apart, 12px at the sides (20px above), a 40px round picture, the chips
 // closer under the header, no rule over the buttons and 28px buttons. Set here
-// on this one list, so every other card in the application stays as it is.
-const OWNER_PROJECT_CARD_SIZE = [
+// on this list and on the Builder's project cards (the same size); every other card
+// in the application stays as it is.
+export const OWNER_PROJECT_CARD_SIZE = [
   '[&_[data-card-grid]]:gap-3',
   '[&_[data-card=list]]:px-3 [&_[data-card=list]]:pt-5 [&_[data-card=list]]:pb-3',
   '[&_[data-card-part=avatar]]:h-10 [&_[data-card-part=avatar]]:w-10 [&_[data-card-part=avatar]]:rounded-full',

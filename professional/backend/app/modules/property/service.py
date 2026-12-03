@@ -14,19 +14,33 @@ or request between them is accepted.
 
 An enquiry is answered through the existing /project-requests accept and reject
 endpoints (property links), as the old requests rows were.
+
+Every listing has one share address, <FRONTEND_ORIGIN>/property/SE-<code>, the same for
+the seller and every buyer (the code is the permanent Property ID). Opened signed out it
+shows a preview of a published listing for sale (public_property_payload): no address,
+no seller, no ids, a short description and up to six photos served with their metadata
+removed. Everything else (drafts, withdrawn, sold, archived, not for sale) is 404, as
+is a reference that names no listing. Signed in as a House Owner or Builder (the Buy &
+Sell roles), the same reference opens the full listing under the detail endpoint's own rules.
 """
 
+import io
+import re
 import uuid
 from typing import Any
 
 import psycopg
 from fastapi import HTTPException
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.config import get_settings
 from app.core.local_time import local_iso
 from app.database.types import naive_utc_now
+from app.modules.files.file_ownership import FILE_ADDRESS
+from app.modules.files.models import File
 from app.modules.identity.models import ROLE_BUILDER, ROLE_OWNER, User
 from app.modules.messaging.service import create_conversation_for_users, create_conversation_message
 from app.modules.projects.access import require_complete_profile
@@ -61,6 +75,13 @@ from app.modules.property.schemas import (
 PROPERTY_SELLER_ROLES = (ROLE_OWNER, ROLE_BUILDER)
 LISTING_NOT_FOUND = "Property listing not found"
 NO_PROPERTY_ID = "Could not create the property listing, please try again"
+# A shared reference: the code, with or without the seller's or a buyer's prefix.
+PROPERTY_REFERENCE = re.compile(r"(?:SE-|BY-)?([0-9A-Z]{9})")
+# What the signed-out preview shows of the description and the gallery.
+PUBLIC_DESCRIPTION_LENGTH = 280
+PUBLIC_PHOTO_LIMIT = 6
+# Pictures the preview re-encodes in their own format; anything else goes out as JPEG.
+PUBLIC_PHOTO_FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
 
 def property_request_payload(listing: PropertyListing | None) -> dict[str, Any]:
@@ -95,6 +116,115 @@ def owned_property_listing(database: Session, user: User, listing_id: uuid.UUID)
     return listing
 
 
+def property_share_path(listing: PropertyListing) -> str:
+    return f"/property/{SELL_REFERENCE_PREFIX}{listing.reference_code}"
+
+
+def property_share_url(listing: PropertyListing) -> str:
+    """The one address of a listing, for the seller and every buyer alike."""
+    return f"{get_settings().frontend_origin.rstrip('/')}{property_share_path(listing)}"
+
+
+def listing_by_reference(database: Session, reference: str) -> PropertyListing | None:
+    """The live listing a shared reference names (SE-, BY- or the bare code, any case)."""
+    match = PROPERTY_REFERENCE.fullmatch((reference or "").strip().upper())
+    if not match:
+        return None
+    listing = database.scalars(select(PropertyListing).where(PropertyListing.reference_code == match.group(1))).first()
+    return listing if listing and listing.deleted_at is None else None
+
+
+def publicly_shown(listing: PropertyListing) -> bool:
+    """Only a listing for sale and on the market is shown to someone signed out (the
+    same listings the Buy search shows to every buyer)."""
+    return listing.status in PROPERTY_PUBLIC_STATUSES and is_for_sale(listing)
+
+
+def public_listing(database: Session, reference: str) -> PropertyListing:
+    listing = listing_by_reference(database, reference)
+    if listing is None or not publicly_shown(listing):
+        raise HTTPException(status_code=404, detail=LISTING_NOT_FOUND)
+    return listing
+
+
+def public_photo_ids(database: Session, listing: PropertyListing) -> list[uuid.UUID]:
+    """The uploaded pictures the preview shows: the cover, then the gallery, in order,
+    images only (no video, no external address), at most PUBLIC_PHOTO_LIMIT."""
+    addresses = [listing.cover_image_url] + [
+        image.image_url
+        for image in sorted(listing.images, key=lambda item: (item.sort_order, item.created_at, item.id))
+    ]
+    ordered: list[uuid.UUID] = []
+    for address in addresses:
+        match = FILE_ADDRESS.match((address or "").strip())
+        if match and uuid.UUID(match.group(1)) not in ordered:
+            ordered.append(uuid.UUID(match.group(1)))
+    if not ordered:
+        return []
+    pictures = set(
+        database.scalars(select(File.id).where(File.id.in_(ordered), File.content_type.startswith("image/")))
+    )
+    return [file_id for file_id in ordered if file_id in pictures][:PUBLIC_PHOTO_LIMIT]
+
+
+def short_description(text: str | None) -> str:
+    cleaned = (text or "").strip()
+    if len(cleaned) <= PUBLIC_DESCRIPTION_LENGTH:
+        return cleaned
+    return cleaned[:PUBLIC_DESCRIPTION_LENGTH].rsplit(" ", 1)[0].rstrip(" ,.;:") + "…"
+
+
+def public_property_payload(database: Session, listing: PropertyListing) -> dict[str, Any]:
+    """A listing as anyone signed out sees it: no id, no address or pincode, no seller,
+    no video, a short description; the photos by position, not by file."""
+    reference = f"{SELL_REFERENCE_PREFIX}{listing.reference_code}"
+    photo_count = len(public_photo_ids(database, listing))
+    return {
+        "property_reference": reference,
+        "share_url": property_share_url(listing),
+        "title": listing.title,
+        "description": short_description(listing.description),
+        "property_type": listing.property_type,
+        "listing_type": listing.listing_type,
+        "status": listing.status,
+        "city": listing.city,
+        "state": listing.state,
+        "country": listing.country,
+        "price": float(listing.price or 0),
+        "is_negotiable": listing.is_negotiable,
+        "carpet_area": listing.carpet_area,
+        "built_up_area": listing.built_up_area,
+        "land_area": listing.land_area,
+        "bedrooms": listing.bedrooms,
+        "bathrooms": listing.bathrooms,
+        "floors": listing.floors,
+        "furnishing": listing.furnishing,
+        "facing": listing.facing,
+        "age_years": listing.age_years,
+        "photos": [f"/property-listings/public/{reference}/photos/{position}" for position in range(photo_count)],
+    }
+
+
+def without_metadata(content: bytes) -> tuple[bytes, str]:
+    """The picture re-encoded with nothing but its pixels: EXIF (camera, GPS position),
+    XMP, comments and colour profiles are dropped; the EXIF rotation is applied first."""
+    try:
+        with Image.open(io.BytesIO(content)) as opened:
+            source_format = opened.format or ""
+            picture = ImageOps.exif_transpose(opened)
+            picture.load()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+        raise HTTPException(status_code=404, detail="Photo not found") from error
+    target = source_format if source_format in PUBLIC_PHOTO_FORMATS else "JPEG"
+    if target == "JPEG" and picture.mode not in ("RGB", "L"):
+        picture = picture.convert("RGB")
+    # Only a palette picture's transparency is kept; every other entry is metadata.
+    picture.info = {key: value for key, value in picture.info.items() if key == "transparency"}
+    output = io.BytesIO()
+    picture.save(output, format=target, **({"quality": 90} if target in ("JPEG", "WEBP") else {}))
+    return output.getvalue(), PUBLIC_PHOTO_FORMATS[target]
+
+
 def property_listing_payload(
     listing: PropertyListing,
     seller: User | None = None,
@@ -103,22 +233,23 @@ def property_listing_payload(
     *,
     as_seller: bool,
 ) -> dict[str, Any]:
-    """One listing as the API returns it; the seller's phone and e-mail only with
-    `can_view_contact`. The Property ID reads SE-<code> to the seller (`as_seller`, from
+    """One listing as the API returns it; the street address, pincode and the seller's
+    phone and e-mail only with `can_view_contact` (the seller, or an accepted request
+    between the two). The Property ID reads SE-<code> to the seller (`as_seller`, from
     the session, never the request) and BY-<code> to a buyer; the code is the same."""
     prefix = SELL_REFERENCE_PREFIX if as_seller else BUY_REFERENCE_PREFIX
     payload: dict[str, Any] = {
         "id": listing.id,
         "reference_code": listing.reference_code,
         "property_reference": f"{prefix}{listing.reference_code}",
+        # One address for everyone, whoever reads it (SE-, whichever prefix is shown).
+        "share_url": property_share_url(listing),
         "seller_id": listing.seller_id,
         "source_project_id": listing.source_project_id,
         "title": listing.title,
         "description": listing.description,
         "property_type": listing.property_type,
         "listing_type": listing.listing_type,
-        "address": listing.address,
-        "pincode": listing.pincode,
         "country": listing.country,
         "state": listing.state,
         "city": listing.city,
@@ -141,6 +272,11 @@ def property_listing_payload(
         "sold_at": local_iso(listing.sold_at),
         "created_at": local_iso(listing.created_at),
     }
+    # The exact place, like the contact: absent, not blank, until the viewer may see it
+    # (city and state above stay; they are area-level).
+    if can_view_contact:
+        payload["address"] = listing.address
+        payload["pincode"] = listing.pincode
     if include_images:
         payload["images"] = [
             {"id": image.id, "image_url": image.image_url, "sort_order": image.sort_order}
@@ -398,6 +534,29 @@ class PropertyListingService:
         seller = self.database.get(User, listing.seller_id)
         can_view_contact = is_seller or (seller is not None and can_view_private_contact(self.database, user, seller))
         return property_listing_payload(listing, seller, can_view_contact=can_view_contact, as_seller=is_seller)
+
+    def fetch_property_listing_by_reference(self, reference: str, user: User) -> dict[str, Any]:
+        """The full listing a shared address names, under exactly the detail rules above."""
+        listing = listing_by_reference(self.database, reference)
+        if not listing:
+            raise HTTPException(status_code=404, detail=LISTING_NOT_FOUND)
+        return self.fetch_property_listing(listing_id=listing.id, user=user)
+
+    def fetch_public_property(self, reference: str) -> dict[str, Any]:
+        """The signed-out preview of a published listing for sale (else 404)."""
+        return public_property_payload(self.database, public_listing(self.database, reference))
+
+    def public_property_photo(self, reference: str, position: int, read_content: Any) -> tuple[bytes, str]:
+        """One preview photo, by its position, with its metadata removed. `read_content`
+        reads a stored file (UploadService.read_content)."""
+        listing = public_listing(self.database, reference)
+        photo_ids = public_photo_ids(self.database, listing)
+        if not 0 <= position < len(photo_ids):
+            raise HTTPException(status_code=404, detail="Photo not found")
+        stored = self.database.get(File, photo_ids[position])
+        if stored is None:
+            raise HTTPException(status_code=404, detail="Photo not found")
+        return without_metadata(read_content(stored))
 
     def update_property_listing(
         self, listing_id: uuid.UUID, payload: PropertyListingUpdate, user: User

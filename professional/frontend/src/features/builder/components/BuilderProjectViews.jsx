@@ -13,7 +13,7 @@ import StatusPill from '../../../shared/dashboard/StatusPill.jsx'
 import { CardAvatar, CardChip, CardGrid, CardStatus, ListCard, cardButtonClass } from '../../../shared/ui/ListCard.jsx'
 import { statusLabel } from '../../../shared/dashboard/StatusPill.jsx'
 import { imageUrl } from '../../../shared/api/apiClient.js'
-import { defaultProjectImage } from '../../owner/components/OwnerProjectViews.jsx'
+import { OWNER_PROJECT_CARD_SIZE, defaultProjectImage } from '../../owner/components/OwnerProjectViews.jsx'
 import { EmptyState } from '../../../shared/dashboard/RoleDashboardUi.jsx'
 import { userAvatarSrc } from '../../../shared/ui/avatars.js'
 import { SmartImage } from '../../../shared/ui/ui.jsx'
@@ -27,12 +27,13 @@ import { supplierTypeOptions } from '../../onboarding/profileConstants.js'
 import { optionLabel, SUPPLIER_TYPE_KEYS } from '../../../i18n/optionKeys.js'
 
 // The builder's projects as cards, in the House Owner Projects layout: the same
-// ListCard, avatar, grid and row heights. The fields are the builder's own
-// (house owner, type, floors, budget, progress, Site Engineer, status), and a
-// click opens the project exactly as the table row did.
+// ListCard, avatar, grid and row heights, at the House Owner's compact card size. The
+// fields are the builder's own (house owner, type, floors, budget, progress, Site
+// Engineer, status), and a click opens the project exactly as the table row did.
 export function ContractorProjectsTable({ projectList, onSelect }) {
   const { t, td } = useLanguage()
   return (
+    <div className={OWNER_PROJECT_CARD_SIZE}>
     <CardGrid testId="builder-project-cards">
       {projectList.map((project) => {
         const ownerName = project.owner?.name || project.owner_name || ''
@@ -106,8 +107,9 @@ export function ContractorProjectsTable({ projectList, onSelect }) {
                 <HardHat className="h-3.5 w-3.5" /> {t('team.assign')}
               </Link>
             )}
-            primary={(
-              <button type="button" onClick={() => onSelect(project)} className={cardButtonClass('primary')}>
+            // Open Project sits in the card's top-right corner; it opens the project as before.
+            headerAction={(
+              <button type="button" onClick={() => onSelect(project)} className={`${cardButtonClass('primary')} !h-7 !px-2.5 !text-[11px]`}>
                 {t('dash.engineer.openProject')} <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
               </button>
             )}
@@ -115,6 +117,7 @@ export function ContractorProjectsTable({ projectList, onSelect }) {
         )
       })}
     </CardGrid>
+    </div>
   )
 }
 

@@ -24,7 +24,7 @@ const SHOWN_STATUSES = ['draft', 'under_offer', 'sold', 'withdrawn']
 // `browse`: the same card for a listing on the Buy tab -- no status badge
 // (every listing there is live) and one View Details button, since only the
 // seller can manage a listing.
-// `compact`: the House Owner's layout (the reference design) -- the photo large on the
+// `compact`: the Buy & Sell dashboards' layout (the reference design) -- the photo large on the
 // left beside the title, place and chips, then price, type and Property ID, then the
 // buttons. The same values and the same panel; without it the card is unchanged.
 export default function SellListingCard({ listing, onOpen, browse = false, compact = false }) {
@@ -147,30 +147,41 @@ function CompactListingCard({ listing, onOpen, browse }) {
             : <Home className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />}
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[15px] font-extrabold leading-snug text-oc-ink" title={title}>
-            <button
-              type="button"
-              onClick={onOpen}
-              className="max-w-full truncate rounded text-start align-top focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oc-green focus-visible:ring-offset-2"
-            >
-              {title}
-            </button>
-          </h3>
+          <div className="flex min-w-0 items-baseline justify-between gap-2">
+            <h3 className="min-w-0 truncate text-[15px] font-extrabold leading-snug text-oc-ink" title={title}>
+              <button
+                type="button"
+                onClick={onOpen}
+                className="max-w-full truncate rounded text-start align-top focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oc-green focus-visible:ring-offset-2"
+              >
+                {title}
+              </button>
+            </h3>
+            {/* The price beside the title, so the chips' second line costs no height. */}
+            <p className="shrink-0 text-sm font-extrabold text-oc-ink">
+              <span className="sr-only">{t('property.price')}: </span>
+              {formatMoney(listing.price, listing.country)}
+            </p>
+          </div>
           {place && (
             <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-oc-muted" title={place}>
               <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{place}</span>
             </p>
           )}
-          {/* One line, as on the project cards; a chip that does not fit is cut, its full text on hover. */}
-          <div data-card-part="chips" className="mt-1.5 flex min-w-0 flex-nowrap gap-1.5 overflow-hidden">{chips}</div>
         </div>
       </header>
 
-      <div data-card-part="body" className="mt-3 flex min-w-0 flex-col gap-1.5">
+      <div data-card-part="body" className="mt-3 flex min-w-0 flex-col gap-1">
+        {/* The full width of the card, not the column beside the photo, so every chip reads
+            whole: slightly smaller chips that wrap instead of being cut. */}
+        <div
+          data-card-part="chips"
+          className="mb-0.5 flex min-w-0 flex-wrap gap-1 [&>span]:px-2 [&>span]:text-[10px] [&_svg]:h-3 [&_svg]:w-3"
+        >
+          {chips}
+        </div>
         <dl className="grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-          <dt className="truncate font-semibold text-oc-muted">{t('property.price')}</dt>
-          <dd className="truncate text-end text-sm font-extrabold text-oc-ink">{formatMoney(listing.price, listing.country)}</dd>
           <dt className="truncate font-semibold text-oc-muted">{t('property.type')}</dt>
           <dd className="truncate text-end font-bold text-oc-ink">{codeLabel(t, 'property.type', listing.property_type, td) || t('property.property')}</dd>
         </dl>

@@ -13,20 +13,29 @@ import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { codeLabel, facingLabel } from './PropertyCard.jsx'
 import { BHK_CHOICES, FACING_TYPES, FURNISHING_TYPES, PROPERTY_TYPES } from '../useBuySearchState.js'
 
-const SELECT = 'h-10 w-full rounded-xl border border-oc-line bg-white px-3 text-sm text-oc-ink outline-none transition focus:border-ocbrand-400 focus:ring-2 focus:ring-ocbrand-100'
+const FIELD = 'w-full rounded-xl border border-oc-line bg-white px-3 text-oc-ink outline-none transition focus:border-ocbrand-400 focus:ring-2 focus:ring-ocbrand-100'
 const digitsOnly = (value) => String(value || '').replace(/\D/g, '').slice(0, 12)
 
-function Group({ title, children }) {
+// `compact`: the Buy & Sell dashboards' layout (House Owner and Builder) -- the same filters in less room (shorter fields and
+// BHK buttons, tighter spacing). Without it the panel is unchanged.
+const SIZES = {
+  regular: { panel: 'p-4', head: 'mb-3', groups: 'space-y-3', group: 'pt-3', legend: 'mb-2', field: `h-10 text-sm ${FIELD}`, bhk: 'h-8 px-3', label: 'mb-1' },
+  compact: { panel: 'p-3', head: 'mb-2', groups: 'space-y-2', group: 'pt-2', legend: 'mb-1', field: `h-8 text-xs ${FIELD}`, bhk: 'h-7 px-2.5', label: 'mb-0.5' },
+}
+
+function Group({ title, size, children }) {
   return (
-    <fieldset className="min-w-0 border-t border-oc-line pt-3 first:border-t-0 first:pt-0">
-      <legend className="mb-2 text-[11px] font-extrabold uppercase tracking-wide text-oc-muted">{title}</legend>
+    <fieldset className={`min-w-0 border-t border-oc-line ${size.group} first:border-t-0 first:pt-0`}>
+      <legend className={`${size.legend} text-[11px] font-extrabold uppercase tracking-wide text-oc-muted`}>{title}</legend>
       {children}
     </fieldset>
   )
 }
 
-export default function BuyFilterPanel({ search, onChange, onReset }) {
+export default function BuyFilterPanel({ search, onChange, onReset, compact = false }) {
   const { t, td } = useLanguage()
+  const size = compact ? SIZES.compact : SIZES.regular
+  const SELECT = size.field
   const [minPrice, setMinPrice] = useState(search.minPrice)
   const [maxPrice, setMaxPrice] = useState(search.maxPrice)
   useEffect(() => setMinPrice(search.minPrice), [search.minPrice])
@@ -46,8 +55,8 @@ export default function BuyFilterPanel({ search, onChange, onReset }) {
   const anyFilter = search.bhk.length || search.minPrice || search.maxPrice || search.propertyType || search.furnishing || search.facing
 
   return (
-    <aside aria-label={t('property.buy.filters')} className="rounded-2xl border border-oc-line bg-white p-4 shadow-ocsoft" data-testid="buy-filters">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <aside aria-label={t('property.buy.filters')} className={`rounded-2xl border border-oc-line bg-white ${size.panel} shadow-ocsoft`} data-testid="buy-filters">
+      <div className={`${size.head} flex items-center justify-between gap-2`}>
         <h3 className="inline-flex items-center gap-2 text-sm font-extrabold text-oc-ink">
           <SlidersHorizontal className="h-4 w-4 text-oc-green" aria-hidden="true" />
           {t('property.buy.filters')}
@@ -63,8 +72,8 @@ export default function BuyFilterPanel({ search, onChange, onReset }) {
         </button>
       </div>
 
-      <div className="space-y-3">
-        <Group title={t('property.buy.bhk')}>
+      <div className={size.groups}>
+        <Group size={size} title={t('property.buy.bhk')}>
           <div className="flex flex-wrap gap-1.5">
             {BHK_CHOICES.map((choice) => {
               const on = search.bhk.includes(choice)
@@ -74,7 +83,7 @@ export default function BuyFilterPanel({ search, onChange, onReset }) {
                   type="button"
                   aria-pressed={on}
                   onClick={() => toggleBhk(choice)}
-                  className={`h-8 rounded-full border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oc-green ${
+                  className={`${size.bhk} rounded-full border text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oc-green ${
                     on ? 'border-oc-green bg-oc-green text-white' : 'border-oc-line bg-white text-oc-ink hover:bg-oc-sunken'
                   }`}
                 >
@@ -85,10 +94,10 @@ export default function BuyFilterPanel({ search, onChange, onReset }) {
           </div>
         </Group>
 
-        <Group title={t('property.buy.priceRange')}>
+        <Group size={size} title={t('property.buy.priceRange')}>
           <div className="grid grid-cols-2 gap-2">
             <label className="min-w-0">
-              <span className="mb-1 block text-xs text-oc-muted">{t('property.buy.minPrice')}</span>
+              <span className={`${size.label} block text-xs text-oc-muted`}>{t('property.buy.minPrice')}</span>
               <input
                 inputMode="numeric"
                 value={minPrice}
@@ -100,7 +109,7 @@ export default function BuyFilterPanel({ search, onChange, onReset }) {
               />
             </label>
             <label className="min-w-0">
-              <span className="mb-1 block text-xs text-oc-muted">{t('property.buy.maxPrice')}</span>
+              <span className={`${size.label} block text-xs text-oc-muted`}>{t('property.buy.maxPrice')}</span>
               <input
                 inputMode="numeric"
                 value={maxPrice}
@@ -115,21 +124,21 @@ export default function BuyFilterPanel({ search, onChange, onReset }) {
           {reversed && <p role="alert" className="mt-1 text-[11px] font-bold text-warm">{t('property.buy.priceReversed')}</p>}
         </Group>
 
-        <Group title={t('property.type')}>
+        <Group size={size} title={t('property.type')}>
           <select value={search.propertyType} onChange={(event) => onChange({ propertyType: event.target.value })} className={SELECT} aria-label={t('property.type')}>
             <option value="">{t('property.filter.allTypes')}</option>
             {PROPERTY_TYPES.map((type) => <option key={type} value={type}>{codeLabel(t, 'property.type', type, td)}</option>)}
           </select>
         </Group>
 
-        <Group title={t('property.furnishing')}>
+        <Group size={size} title={t('property.furnishing')}>
           <select value={search.furnishing} onChange={(event) => onChange({ furnishing: event.target.value })} className={SELECT} aria-label={t('property.furnishing')}>
             <option value="">{t('property.buy.any')}</option>
             {FURNISHING_TYPES.map((type) => <option key={type} value={type}>{codeLabel(t, 'property.furnishing', type, td)}</option>)}
           </select>
         </Group>
 
-        <Group title={t('property.facing')}>
+        <Group size={size} title={t('property.facing')}>
           <select value={search.facing} onChange={(event) => onChange({ facing: event.target.value })} className={SELECT} aria-label={t('property.facing')}>
             <option value="">{t('property.buy.any')}</option>
             {FACING_TYPES.map((type) => <option key={type} value={type}>{facingLabel(t, type, td)}</option>)}

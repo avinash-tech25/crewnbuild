@@ -12,20 +12,23 @@
  * Profile is not asked for here: it opens when an action first needs it.
  */
 import { useDispatch, useSelector } from 'react-redux'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import LocationLeadsPrompt, { DISMISSED_KEY } from '../../../shared/ui/LocationLeadsPrompt.jsx'
 import { setAuthenticatedUser } from '../../../shared/auth/authSlice.js'
-import { dashboardPath, needsLocationPincode, postAuthPath } from '../../../shared/auth/accountPaths.js'
+import { afterSignInPath, dashboardPath, needsLocationPincode, propertyReturnPath } from '../../../shared/auth/accountPaths.js'
 
 export default function PincodeSetupPage() {
   const { user } = useSelector((state) => state.auth)
   const dispatch = useDispatch()
   const navigate = useNavigate()
+  // The shared property a House Owner or Builder signed in or up for, if any: opened
+  // after this step (saved or Later) instead of the dashboard. '' for every other role.
+  const propertyReturn = propertyReturnPath(user, useLocation().state?.returnTo)
 
   // Nothing to set (already saved, or an account outside India): straight on.
-  if (!needsLocationPincode(user)) return <Navigate to={postAuthPath(user)} replace />
+  if (!needsLocationPincode(user)) return <Navigate to={afterSignInPath(user, propertyReturn)} replace />
 
-  const goToDashboard = (account = user) => navigate(postAuthPath(account), { replace: true })
+  const goToDashboard = (account = user) => navigate(afterSignInPath(account, propertyReturn), { replace: true })
 
   const saved = (updatedUser) => {
     dispatch(setAuthenticatedUser({ user: updatedUser }))
@@ -41,7 +44,7 @@ export default function PincodeSetupPage() {
     } catch {
       /* noop */
     }
-    navigate(dashboardPath(user), { replace: true })
+    navigate(propertyReturn || dashboardPath(user), { replace: true })
   }
 
   return (
