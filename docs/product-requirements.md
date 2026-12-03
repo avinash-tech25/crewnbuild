@@ -1,10 +1,10 @@
-# CREWNBUILD Platform — Product Requirements Document
+# Crew&Build Platform — Product Requirements Document
 
 Nov 12, 2026 · @Trysol Global services Pvt Ltd
 
 ## 1. Product summary
 
-CREWNBUILD is India's construction operating system: one platform where a house owner, builder, site engineer and suppliers run a building project together, and where anyone on site can book a verified technician on demand. It is live as two products on one database, `crewnbuild`: **CREWNBUILD Professional** (schema `professional`) and **CREWNBUILD Partner** (schema `partner`).
+Crew&Build is India's construction operating system: one platform where a house owner, builder, site engineer and suppliers run a building project together, and where anyone on site can book a verified technician on demand. It is live as two products on one database, `crewnbuild`: **Crew&Build Professional** (schema `professional`) and **Crew&Build Partner** (schema `partner`).
 
 ### 1.1 The problem
 
@@ -15,7 +15,7 @@ CREWNBUILD is India's construction operating system: one platform where a house 
 
 ### 1.2 The product answer
 
-| Problem | What CREWNBUILD provides | Product |
+| Problem | What Crew&Build provides | Product |
 |---|---|---|
 | Fragmented coordination | Projects, requests, award negotiation, teams, chat and notifications in one place | Professional |
 | No cost visibility | Daily site records, owner analysis, live cameras and weather alerts per site | Professional |
@@ -24,7 +24,7 @@ CREWNBUILD is India's construction operating system: one platform where a house 
 
 ### 1.3 Related documents
 
-- CREWNBUILD Platform — Software Requirements Specification: technical requirements, data rules, migration steps and change requirements (CR-01 to CR-18) that this PRD refers to.
+- Crew&Build Platform — Software Requirements Specification: technical requirements, data rules, migration steps and change requirements (CR-01 to CR-18) that this PRD refers to.
 - The four technical documents (Octabuild and Partner, backend and frontend) dated 12 Nov 2026.
 
 ## 2. Goals and non-goals
@@ -105,7 +105,7 @@ Five journeys carry most of the platform's value; each must work end to end befo
 5. Technician submits the work bill and completes; user pays (CR-03) and rates the job.
 6. Technician sees the earning, net of commission, in Partner.
 
-## 5. Features — CREWNBUILD Professional
+## 5. Features — Crew&Build Professional
 
 Most Professional features are live; this release changes six of them and finishes the screens for three. Priority: **P0** must ship in this release, **P1** should, **P2** may wait. Status: **Live** works today, **Change** works but must change, **Finish** backend exists but the app does not use it.
 
@@ -137,7 +137,7 @@ Most Professional features are live; this release changes six of them and finish
 | P-23 | Account deletion | As a user, I delete my account; as a visitor, I request deletion from the public page. | P0 | Change: keep Partner history (CR-01); finish public request (CR-11) |
 | P-24 | Administration | As an admin, I manage users, verification, administrators, audit log and announcements within my scope. | P0 | Live |
 
-## 6. Features — CREWNBUILD Partner
+## 6. Features — Crew&Build Partner
 
 Partner's booking, dispatch and job flow is live; this release makes identity verification mandatory and finishes two requester features. Priority and status as in section 5.
 

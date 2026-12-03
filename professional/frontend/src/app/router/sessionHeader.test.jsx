@@ -113,7 +113,7 @@ describe('the header logo leads to / for every role', () => {
   ])('%s, from their dashboard', async (_, account, home, routes) => {
     installFakeServer(routes())
     renderApp(home, { auth: signedInAs(account) })
-    const logos = await screen.findAllByRole('link', { name: 'CREWNBUILD home' }, FIND)
+    const logos = await screen.findAllByRole('link', { name: 'Crew&Build home' }, FIND)
     logos.forEach((logo) => expect(logo).toHaveAttribute('href', '/'))
   })
 
@@ -122,7 +122,7 @@ describe('the header logo leads to / for every role', () => {
     renderApp('/about', { auth: signedInAs(BUILDER) })
     await screen.findAllByRole('button', { name: 'Account menu' }, FIND)
     screen.getAllByRole('banner').forEach((header) => {
-      within(header).queryAllByRole('link').filter((link) => /CREWNBUILD/i.test(link.getAttribute('aria-label') || link.getAttribute('title') || ''))
+      within(header).queryAllByRole('link').filter((link) => /Crew&Build/.test(link.getAttribute('aria-label') || link.getAttribute('title') || ''))
         .forEach((logo) => expect(logo).toHaveAttribute('href', '/'))
     })
   })

@@ -1,10 +1,10 @@
-# CREWNBUILD Platform — Software Requirements Specification
+# Crew&Build Platform — Software Requirements Specification
 
 Nov 12, 2026 · @Trysol Global services Pvt Ltd
 
 ## 1. Introduction
 
-CREWNBUILD is an existing construction platform built as two microservices that share one PostgreSQL database, `crewnbuild`. The **Professional** service (formerly Octabuild) owns schema `professional`; the **Partner** service (technician booking) owns schema `partner`. This document states what the platform must do, how its data is organised, and which changes are required.
+Crew&Build is an existing construction platform built as two microservices that share one PostgreSQL database, `crewnbuild`. The **Professional** service (formerly Octabuild) owns schema `professional`; the **Partner** service (technician booking) owns schema `partner`. This document states what the platform must do, how its data is organised, and which changes are required.
 
 ### 1.1 Purpose
 
@@ -30,7 +30,7 @@ CREWNBUILD is an existing construction platform built as two microservices that 
 
 | Term | Meaning |
 |---|---|
-| Professional service | The FastAPI backend and React web app formerly called Octabuild (API title `CREWNBUILD API`) |
+| Professional service | The FastAPI backend and React web app formerly called Octabuild (API title `Crew&Build API`) |
 | Partner service | The FastAPI backend and React web app for booking technicians (API title `Partner API`) |
 | House Owner | Role `OWNER`: a person building a house |
 | Builder | Role `CONTRACTOR`: a construction company |
@@ -42,11 +42,11 @@ CREWNBUILD is an existing construction platform built as two microservices that 
 
 ## 2. System overview and architecture
 
-CREWNBUILD runs as two independent services, each with its own web app, API, deployment and migrations. The only shared resource is the `crewnbuild` database, split into one schema per service.
+Crew&Build runs as two independent services, each with its own web app, API, deployment and migrations. The only shared resource is the `crewnbuild` database, split into one schema per service.
 
 > [Figure: Architecture diagram "Two services, one database: each service owns its own schema" — Professional users → Professional web app (React 18 + Vite, port 5173) → Professional API (FastAPI, port 8000, 373 endpoints) → schema professional (98 tables, formerly octabuild); Technicians → Partner web app (React 18 + Vite, port 5373) → Partner API (FastAPI, port 8200, 89 endpoints) → schema partner (22 tables, unchanged); hand-off token from Professional web app to Partner web app; Partner API has read-only access to users, engineer_profiles; both schemas in PostgreSQL database: crewnbuild]
 
-CREWNBUILD architecture · 2 services, 1 database, 2 schemas
+Crew&Build architecture · 2 services, 1 database, 2 schemas
 
 Requesters cross from the Professional app to the Partner app by a signed hand-off token. The only data link is Partner's read-only access to two `professional` tables.
 
@@ -562,7 +562,7 @@ Endpoint counts by module, from the route tables in the technical documents date
 
 ### A.3 Source documents
 
-- Octabuild (CREWNBUILD) Backend — Technical Document, Alembic head `0050_store_payment_txn_uuid`.
-- Octabuild (CREWNBUILD) Frontend — Technical Document.
+- Octabuild (Crew&Build) Backend — Technical Document, Alembic head `0050_store_payment_txn_uuid`.
+- Octabuild (Crew&Build) Frontend — Technical Document.
 - Partner Backend — Technical Document, Alembic head `0015_auth_sessions`.
 - Partner Frontend — Technical Document.

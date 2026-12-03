@@ -1,6 +1,6 @@
-# CREWNBUILD
+# Crew&Build
 
-CREWNBUILD is a construction platform built as two products on one PostgreSQL database, `crewnbuild`:
+Crew&Build is a construction platform built as two products on one PostgreSQL database, `crewnbuild`:
 
 - **Professional**: the construction operating system for house owners, builders, site engineers, suppliers and administrators. It has a FastAPI backend and a React web app and uses schema `professional`.
 - **Partner**: on-demand technician booking (painter, plumber, electrician, carpenter). It has a FastAPI backend and a React web app and uses schema `partner`.

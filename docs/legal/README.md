@@ -11,7 +11,8 @@ content both web apps render, written to `src/features/legal/content/{terms,priv
 `professional/frontend` and `partner/frontend` (identical copies; the apps share no code).
 Every section, heading, number, list and sentence is copied word for word. The only change
 is the brand: any `@gharbanao.in` address becomes `support@crewnbuild.com`, `gharbanao.in`
-becomes `crewnbuild.com`, and "GharBanao" becomes "CREWNBUILD". In the 20 Nov files that
+becomes `crewnbuild.com`, and "GharBanao" and the old uppercase "CREWNBUILD" become
+"Crew&Build" (the product name since December 2026). In the 20 Nov files that
 touched: Terms 10.5 (support@), 21.2 and 22.6 (legal@); Privacy 1.1 (the site), 6.3 and 8.2
 (dpdp@). Replace a Word file and rerun the script; never edit the generated files by hand.
 
@@ -36,7 +37,7 @@ Written against the 17 November texts; not re-checked against the 20 November up
 The final texts fixed the Aadhaar statements: technicians' Aadhaar number is stored
 encrypted and shown masked, and their face photo is used to verify identity and then
 deleted. Their processors are now named in part. The statements below still contradict how
-CREWNBUILD handles data, promise things it does not do, or leave out data it does process.
+Crew&Build handles data, promise things it does not do, or leave out data it does process.
 **None of the texts was changed**; each needs a decision by legal / product. Paths are in
 the repository; PB = `partner/backend/app`, PrB = `professional/backend/app`.
 
@@ -57,9 +58,9 @@ the repository; PB = `partner/backend/app`, PrB = `professional/backend/app`.
 
 4. **Technician payout bank details** (holder, bank, encrypted account number, IFSC) are
    not mentioned anywhere. *Omission* (PB/modules/technicians/bank_account_service.py).
-5. **"Free for Homeowners … CREWNBUILD does not receive, hold or pay out Project payments
+5. **"Free for Homeowners … Crew&Build does not receive, hold or pay out Project payments
    … no commission"** (Terms Key Points, 3.4, 6.1, 9.1, 9.6). *Contradiction.* House
-   Owners and Site Engineers pay technician bookings through CREWNBUILD's Razorpay
+   Owners and Site Engineers pay technician bookings through Crew&Build's Razorpay
    account (PrB/modules/billing/booking_payment_service.py), and Partner records a
    platform commission per job (PB/core/config.py `partner_commission_rate_percent`;
    PB/modules/technicians/earnings_service.py).
@@ -120,7 +121,7 @@ the repository; PB = `partner/backend/app`, PrB = `professional/backend/app`.
     4.2, 5.5). Sign-in is e-mail and password, e-mail code, WhatsApp code (optional),
     Google / Microsoft (Professional), and e-mail code plus password (Partner). No SMS is
     sent; the cross-app Partner hand-off sign-in is not mentioned.
-18. **Per-purpose consents, marketing opt-in / "STOP", the "CREWNBUILD Weekly"
+18. **Per-purpose consents, marketing opt-in / "STOP", the "Crew&Build Weekly"
     newsletter, withdrawing consent in settings** (Privacy 3.2, 8.1, 9). *Unsupported.*
     The only consent recorded is the Terms / Privacy acceptance at sign-up.
 19. **18 and over** (Terms 1.3; Privacy 11). *Unsupported.* No age check.
@@ -211,8 +212,8 @@ the repository; PB = `partner/backend/app`, PrB = `professional/backend/app`.
 
 `CREWNBUILD_Disclaimer.docx` (the one `.docx` with "Disclaimer" in its name) is converted by
 the same script into `professional/frontend/src/features/legal/content/disclaimer.js`
-(Professional only), word for word with the same brand rule; the document already says
-CREWNBUILD and crewnbuild.com, so nothing was replaced. It prints its own title, version
+(Professional only), word for word with the same brand rule; the document says CREWNBUILD
+and crewnbuild.com, so the rule writes "Crew&Build" and keeps the domain. It prints its own title, version
 **1.0** and dates (effective and last updated 23 November 2026). It is published at
 `/disclaimer` (sidebar of sections, as /terms), listed on the `/legal` hub and in the
 footer's Legal column. It is not accepted at sign-up, so it has no version constant in
@@ -226,7 +227,7 @@ keeps it; the script skips it (`SKIP_SECTIONS`), so /disclaimer shows 16 section
 
 **Short notes in the app** (`shared/ui/DisclaimerNote.jsx`; one grey line, an info icon and
 "Read disclaimer" linking to the section; keys `disclaimer.note.*`): the document's short
-forms, brand already CREWNBUILD. Where the document has no short form, the line quotes the
+forms, with the brand written as Crew&Build. Where the document has no short form, the line quotes the
 section it links to: property prices (9.2), Book Technician ("Read This First", third
 point), adverts (6.4, with a visible "Sponsored" label), the language switcher (12.1, as the
 switcher's tooltip and screen-reader description, so the header keeps its size), and Viswa

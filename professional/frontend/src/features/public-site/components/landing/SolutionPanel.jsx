@@ -5,6 +5,7 @@ import { buttonClass, creamButtonClass } from "./shared.jsx";
 import ConstructionVilla from "./LazyConstructionVilla.jsx";
 import { AppLink } from "../../../../shared/navigation/AppLink.jsx";
 import { letterStaggerGroup, popIn, useScrollReveal } from "./scrollReveal.js";
+import { BRAND_NAME } from "../../../../shared/constants/brand.js";
 
 // Stacked shadows extrude the wordmark into a solid block. The offsets use em so the
 // depth stays proportional as the type scales, and the greens darken with each step
@@ -22,7 +23,7 @@ const wordmarkShadow = [
 // letters catch the light like painted site signage.
 const wordmarkFace = "linear-gradient(180deg, #ffdc86 0%, #f6c150 48%, #e2a230 100%)";
 
-const wordmark = "CREWNBUILD";
+const wordmark = BRAND_NAME;
 
 // Each letter carries its own extrusion and striped face so the two stay locked together
 // while it pops. A single element cannot do both, because text-shadow paints over a

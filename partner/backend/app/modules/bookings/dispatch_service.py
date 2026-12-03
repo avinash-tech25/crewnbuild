@@ -116,7 +116,7 @@ from app.modules.tracking.repository import TrackingRepository
 logger = logging.getLogger(__name__)
 
 
-MISSING_LOCATION_MESSAGE = "Add your address and PIN code to your CREWNBUILD profile, then try again."
+MISSING_LOCATION_MESSAGE = "Add your address and PIN code to your Crew&Build profile, then try again."
 MISSING_SERVICE_POINT_MESSAGE = "Choose the service location on the map before booking."
 START_ACTION = "start"
 START_NEEDS_OTP_MESSAGE = "Enter the customer's Start Work code to start work."
@@ -401,7 +401,7 @@ class DispatchService:
             pincode = clean_india_pincode(requester.pincode)
         except HTTPException:
             raise api_error(
-                422, api_errors.INVALID_LOCATION, "Booking needs a 6 digit Indian PIN code on your CREWNBUILD profile."
+                422, api_errors.INVALID_LOCATION, "Booking needs a 6 digit Indian PIN code on your Crew&Build profile."
             )
         if payload.service_latitude is None or payload.service_longitude is None:
             raise api_error(422, api_errors.INVALID_LOCATION, MISSING_SERVICE_POINT_MESSAGE)

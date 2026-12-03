@@ -91,10 +91,10 @@ describe('the technician session on load', () => {
 })
 
 describe('booking pages (the requester)', () => {
-  it('without the Professional hand-off, says to start from the CREWNBUILD dashboard, even for a signed-in technician', async () => {
+  it('without the Professional hand-off, says to start from the Crew&Build dashboard, even for a signed-in technician', async () => {
     installFakeServer({ 'GET /requester/session': { status: 401, data: {} } })
     renderApp('/book-technician', { auth: technicianSignedIn(aTechnician()) })
-    expect(await screen.findByText('Start from your CREWNBUILD dashboard', {}, FIND)).toBeInTheDocument()
+    expect(await screen.findByText('Start from your Crew&Build dashboard', {}, FIND)).toBeInTheDocument()
   })
 
   it('a booking session already held by the server opens the booking pages after a reload', async () => {

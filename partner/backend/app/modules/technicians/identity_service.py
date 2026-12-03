@@ -208,7 +208,7 @@ class IdentityService:
         taken = self.repository.find_other_with_aadhaar_fingerprint(fingerprint, user.id)
         if taken:
             raise HTTPException(
-                status_code=409, detail="This Aadhaar number is already linked to another CREWNBUILD Partner account."
+                status_code=409, detail="This Aadhaar number is already linked to another Crew&Build Partner account."
             )
 
         now = naive_utc_now()

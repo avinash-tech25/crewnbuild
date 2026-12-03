@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 import Logo from '../../../shared/ui/Logo.jsx'
 import { TECHNICIAN_TYPES } from '../../../shared/constants/technicianTypes.js'
 import { SUPPORT_EMAIL, SUPPORT_PHONE, phoneHref } from '../../../shared/constants/support.js'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 export default function SiteFooter() {
   // The section links point into the landing page; from another page (/terms) they go back to it.
@@ -12,7 +13,7 @@ export default function SiteFooter() {
         <div className="space-y-4">
           <Logo tone="light" />
           <p className="max-w-sm text-sm leading-relaxed">
-            CREWNBUILD connects House Owners and Site Engineers with verified local painters, plumbers, electricians and carpenters,
+            {BRAND_NAME} connects House Owners and Site Engineers with verified local painters, plumbers, electricians and carpenters,
             matched by PIN code and locality.
           </p>
         </div>
@@ -51,7 +52,7 @@ export default function SiteFooter() {
       <div className="border-t border-white/10">
         <div className="container-x flex flex-col gap-2 py-5 text-xs sm:flex-row sm:justify-between">
           <span>© {new Date().getFullYear()} CREWNBUILD. All rights reserved.</span>
-          <span>House Owners and Site Engineers book through their CREWNBUILD dashboard.</span>
+          <span>House Owners and Site Engineers book through their {BRAND_NAME} dashboard.</span>
         </div>
       </div>
     </footer>

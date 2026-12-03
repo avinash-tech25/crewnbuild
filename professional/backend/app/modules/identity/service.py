@@ -67,7 +67,7 @@ LEGACY_BUILDER_ROLE = "CONTRACTOR"
 USE_USER_LOGIN = "Sign in with your mobile number and the WhatsApp code."
 USE_ADMIN_LOGIN = "Administrators sign in with the mobile number saved on their administrator account."
 AUTH_UNAVAILABLE_MESSAGE = "Sign-in is temporarily unavailable. Please try again shortly."
-AMBIGUOUS_NUMBER_MESSAGE = "This mobile number cannot be used to sign in. Please contact CREWNBUILD support."
+AMBIGUOUS_NUMBER_MESSAGE = "This mobile number cannot be used to sign in. Please contact Crew&Build support."
 INVALID_CREDENTIALS = "Invalid username/email or password"
 
 PHONE_UNIQUE_INDEXES = ("uq_users__country_code_phone", "uq_admin_profiles__phone")

@@ -14,6 +14,7 @@ import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { LegalDocument, sectionFor } from '../components/LegalDocument.jsx'
 import { LegalShell } from '../components/LegalShell.jsx'
 import { LEGAL_TITLE_KEYS, disclaimer, privacy, terms } from '../legalDocuments.js'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 function LegalPage({ doc }) {
   const { t } = useLanguage()
@@ -24,7 +25,7 @@ function LegalPage({ doc }) {
 
   useEffect(() => {
     const previous = document.title
-    document.title = `${title} | CREWNBUILD`
+    document.title = `${title} | ${BRAND_NAME}`
     return () => { document.title = previous }
   }, [title])
 

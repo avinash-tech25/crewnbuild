@@ -4,7 +4,7 @@
 const terms = {
   "id": "terms",
   "title": "Terms and Conditions (Terms of Use)",
-  "company": "CREWNBUILD",
+  "company": "Crew&Build",
   "site": "crewnbuild.com",
   "effectiveDate": "20 November 2026",
   "version": "1.1",

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import Logo from '../../../shared/ui/Logo.jsx'
 import { HardHat, UserRound } from 'lucide-react'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 export default function InviteLanding() {
   const { code } = useParams()
@@ -38,7 +39,7 @@ export default function InviteLanding() {
             You&apos;ve been invited to join a Site Engineer team
           </h1>
           <p className="mt-2 text-sm leading-6 text-graphite/65">
-            A builder invited you to their CREWNBUILD team. Your invitation code is
+            A builder invited you to their {BRAND_NAME} team. Your invitation code is
             <span className="mx-1.5 rounded-md bg-brand-50 px-2 py-0.5 font-mono text-sm font-extrabold tracking-wider text-brand-800">
               {(code || '').trim().toUpperCase()}
             </span>

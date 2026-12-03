@@ -79,7 +79,7 @@ class FakeEmailSender:
         return self.configured
 
     def send_welcome_email(self, to_email: str, name: str | None = None) -> bool:
-        return self.send_email(to_email, "Welcome to CREWNBUILD", "welcome")
+        return self.send_email(to_email, "Welcome to Crew&Build", "welcome")
 
     def last_code(self) -> str:
         match = re.search(r"\b(\d{6})\b", self.sent[-1]["text"])

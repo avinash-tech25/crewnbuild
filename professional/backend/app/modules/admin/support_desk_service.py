@@ -94,9 +94,9 @@ def staff_update(
         try:
             email.send_email(
                 ticket.contact_email,
-                f"[{ticket.reference}] Reply from CREWNBUILD Support",
+                f"[{ticket.reference}] Reply from Crew&Build Support",
                 f"Hello {ticket.contact_name},\n\n{reply}\n\nStatus: {taxonomy.STATUS_LABELS[ticket.status]}"
-                "\n\nCREWNBUILD Support",
+                "\n\nCrew&Build Support",
             )
         except Exception:
             logger.exception("Could not email the reply on %s", ticket.reference)

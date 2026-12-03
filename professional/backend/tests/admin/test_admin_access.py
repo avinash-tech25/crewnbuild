@@ -132,4 +132,4 @@ def test_a_suspended_administrator_gets_the_general_suspended_message(client: Te
     for path in ("/api/v1/admin/users", "/api/v1/admin/me", "/api/v1/auth/session"):
         answer = manager.get(path)
         assert answer.status_code == 403, path
-        assert detail(answer) == "This account has been suspended. Contact CREWNBUILD support.", path
+        assert detail(answer) == "This account has been suspended. Contact Crew&Build support.", path

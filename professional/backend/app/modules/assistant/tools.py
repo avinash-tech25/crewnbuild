@@ -766,7 +766,7 @@ TOOLS: dict[str, Tool] = {
     for tool in [
         Tool(
             "help_search",
-            "Search CREWNBUILD's help cards: how to use the app, steps, rules. Use it for every how-to question.",
+            "Search Crew&Build's help cards: how to use the app, steps, rules. Use it for every how-to question.",
             {
                 "type": "object",
                 "properties": {"question": {"type": "string", "description": "the user's question, in English"}},

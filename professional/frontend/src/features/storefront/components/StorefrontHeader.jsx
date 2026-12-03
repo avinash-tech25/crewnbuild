@@ -4,6 +4,7 @@
  * anchored to searchRef). No cart: a supplier sells here, never buys.
  */
 import { MapPin, Search, X } from 'lucide-react'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 export function StorefrontHeader({ query, pincode, searchRef, searchOpen, onOpenSearch, onType, onSubmit, onCloseSearch, onClearSearch }) {
   return (
@@ -11,8 +12,8 @@ export function StorefrontHeader({ query, pincode, searchRef, searchOpen, onOpen
       {/* The CREWNBUILD mark (the same asset as the app's Logo), without its
           link to the landing page: this header must not leave the dashboard. */}
       <span className="flex shrink-0 items-center gap-2 select-none md:pr-1">
-        <img src="/crew and build logo.png" alt="CREWNBUILD" className="h-12 w-[78px] object-contain" />
-        <span className="hidden text-xl font-extrabold tracking-tighter text-brand-800 md:block">CREWNBUILD</span>
+        <img src="/crew and build logo.png" alt={BRAND_NAME} className="h-12 w-[78px] object-contain" />
+        <span className="hidden text-xl font-extrabold tracking-tighter text-brand-800 md:block">{BRAND_NAME}</span>
       </span>
       {/* The supplier's own stored pincode (their account); never a made-up one. */}
       {pincode && (

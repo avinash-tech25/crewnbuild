@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     )
 
     # ---- App ----
-    app_name: str = "CREWNBUILD API"
+    app_name: str = "Crew&Build API"
     # No default: ENVIRONMENT must name the deployment (validate_environment).
     environment: str = ""
     debug: bool = False
@@ -152,7 +152,7 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: SecretStr = Field(default=SecretStr(""), repr=False)
-    smtp_from_name: str = "CREWNBUILD"
+    smtp_from_name: str = "Crew&Build"
     smtp_use_tls: bool = True
     resend_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
     # Support address shown on the account deletion pages (else CONTACT_DESTINATION_EMAIL,

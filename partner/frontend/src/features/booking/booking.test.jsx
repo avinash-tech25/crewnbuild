@@ -160,10 +160,10 @@ describe('following a booking', () => {
     expect(JSON.parse(server.calls(`POST /requester/bookings/${BOOKING_ID}/rating`)[0].data)).toEqual({ stars: 5, tags: ['on_time'] })
   })
 
-  it('without a booking session, says to start from the CREWNBUILD dashboard and asks for nothing else', async () => {
+  it('without a booking session, says to start from the Crew&Build dashboard and asks for nothing else', async () => {
     const server = installFakeServer({ 'GET /requester/session': { status: 401, data: {} } })
     renderApp(`/book-technician/bookings/${BOOKING_ID}`, { auth: signedOut })
-    expect(await screen.findByText('Start from your CREWNBUILD dashboard', {}, FIND)).toBeInTheDocument()
+    expect(await screen.findByText('Start from your Crew&Build dashboard', {}, FIND)).toBeInTheDocument()
     expect(server.calls(`GET /requester/bookings/${BOOKING_ID}`)).toHaveLength(0)
     expect(server.requests.every((request) => request.principal !== 'technician')).toBe(true)
   })

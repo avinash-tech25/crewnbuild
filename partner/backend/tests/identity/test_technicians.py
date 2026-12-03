@@ -235,7 +235,7 @@ def test_throttle_and_suspension(client: TestClient, make_client: ClientFactory,
     suspended = signed_in.get("/api/v1/auth/me")
     assert (suspended.status_code, detail(suspended)) == (
         403,
-        "This account has been suspended. Contact CREWNBUILD support.",
+        "This account has been suspended. Contact Crew&Build support.",
     )
     assert sign_in(client).status_code == 403
 

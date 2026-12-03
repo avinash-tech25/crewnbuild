@@ -63,7 +63,7 @@ def test_the_role_is_read_from_professional_on_every_request(
     refused = client.get("/api/v1/requester/me")
     assert (refused.status_code, detail(refused)) == (
         403,
-        "Book Technician is available to CREWNBUILD House Owners and Site Engineers only.",
+        "Book Technician is available to Crew&Build House Owners and Site Engineers only.",
     )
     set_requester(database, engineer_id, requester_role="SITE_ENGINEER", status="SUSPENDED")
     assert client.get("/api/v1/requester/me").status_code == 403

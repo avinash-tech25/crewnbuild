@@ -8,10 +8,10 @@ src/features/legal/content/{terms,privacy}.js, and professional/frontend's discl
 whose name contains "Terms", the one with "Privacy" and the one with "Disclaimer".
 
 The wording is copied exactly. The only change is the brand (BRAND below): any
-@gharbanao.in address becomes support@crewnbuild.com, gharbanao.in becomes crewnbuild.com
-and GharBanao becomes CREWNBUILD. The structure comes from the Word styles:
+@gharbanao.in address becomes support@crewnbuild.com, gharbanao.in becomes crewnbuild.com,
+and GharBanao and the old uppercase CREWNBUILD become Crew&Build. The structure comes from the Word styles:
   Heading 1 (optional)          the title; without one, TITLES below
-  paragraphs before the first   optional "CREWNBUILD · crewnbuild.com" and
+  paragraphs before the first   optional "Crew&Build · crewnbuild.com" and
   section (optional)            "Effective date: … · Version: … · Last updated: …";
                                 without them, the defaults below
   Heading 2                     a section ("1. Acceptance and Eligibility", "At a Glance")
@@ -53,7 +53,7 @@ APPS = {'terms': ['professional', 'partner'], 'privacy': ['professional', 'partn
 # files do not). Raise DEFAULT_VERSION with any change of wording, together with
 # TERMS_VERSION / PRIVACY_VERSION in both backends' app/core/legal.py.
 TITLES = {'terms': 'Terms and Conditions (Terms of Use)', 'privacy': 'Privacy Policy', 'disclaimer': 'Disclaimer'}
-DEFAULT_COMPANY, DEFAULT_SITE = 'CREWNBUILD', 'crewnbuild.com'
+DEFAULT_COMPANY, DEFAULT_SITE = 'Crew&Build', 'crewnbuild.com'
 # Sections left out of the published text (the Word file keeps them). The Disclaimer's last
 # section lists the short notes for developers and designers; the notes are on the screens.
 SKIP_SECTIONS = {'disclaimer': {'short-form-disclaimers-for-use-on-the-website'}}
@@ -62,7 +62,9 @@ DEFAULT_DATE = '20 November 2026'
 BRAND = [
     (re.compile(r'[A-Za-z0-9._%+-]+@gharbanao\.in', re.IGNORECASE), 'support@crewnbuild.com'),
     (re.compile(r'gharbanao\.in', re.IGNORECASE), 'crewnbuild.com'),
-    (re.compile(r'gharbanao', re.IGNORECASE), 'CREWNBUILD'),
+    (re.compile(r'gharbanao', re.IGNORECASE), 'Crew&Build'),
+    # The product name as users see it; crewnbuild.com and support@crewnbuild.com stay.
+    (re.compile(r'\bCREWNBUILD\b'), 'Crew&Build'),
 ]
 
 

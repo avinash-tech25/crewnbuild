@@ -4,7 +4,7 @@
 const privacy = {
   "id": "privacy",
   "title": "Privacy Policy",
-  "company": "CREWNBUILD",
+  "company": "Crew&Build",
   "site": "crewnbuild.com",
   "effectiveDate": "20 November 2026",
   "version": "1.1",

@@ -55,10 +55,10 @@ export default function useRequesterSession() {
         settle({
           status: 'error',
           requester: null,
-          message: 'CREWNBUILD did not respond. Keep your CREWNBUILD dashboard open, then click Book Technician there again.',
+          message: 'Crew&Build did not respond. Keep your Crew&Build dashboard open, then click Book Technician there again.',
         })
       } else {
-        settle({ status: 'error', requester: null, message: apiErrorMessage(error, 'Your CREWNBUILD session could not be verified.') })
+        settle({ status: 'error', requester: null, message: apiErrorMessage(error, 'Your Crew&Build session could not be verified.') })
       }
     }
   }, [])

@@ -1,4 +1,5 @@
 import { AppLink } from "../../../../shared/navigation/AppLink.jsx";
+import { BRAND_NAME } from "../../../../shared/constants/brand.js";
 export const logoUrl = "/crew and build logo.png";
 export const hubUrl = "/landing/3d-hub.png";
 export const equipmentUrl = "/landing/equipment-miniatures.png";
@@ -62,7 +63,7 @@ export const brandBadgeClass =
 // The logo is cropped to its artwork (about 1.62 : 1); the boxes keep that shape.
 export function Brand({ href = "/", logoOnly = false, small = false }) {
   return (
-    <AppLink className={`inline-flex items-center ${small ? "gap-2" : "gap-[10px]"} text-[15px] tracking-[.17em] group`} href={href} aria-label="CREWNBUILD home">
+    <AppLink className={`inline-flex items-center ${small ? "gap-2" : "gap-[10px]"} text-[15px] tracking-[.17em] group`} href={href} aria-label={`${BRAND_NAME} home`}>
       <img
         src={logoUrl}
         alt=""
@@ -70,7 +71,7 @@ export function Brand({ href = "/", logoOnly = false, small = false }) {
                    transition-[transform,filter] duration-[250ms] ease-soft
                    group-hover:scale-[1.04] group-hover:drop-shadow-[0_12px_16px_rgba(8,62,43,.4)]`}
       />
-      {!logoOnly && <strong className="font-extrabold font-display">CREWNBUILD</strong>}
+      {!logoOnly && <strong className="font-extrabold font-display">{BRAND_NAME}</strong>}
     </AppLink>
   );
 }

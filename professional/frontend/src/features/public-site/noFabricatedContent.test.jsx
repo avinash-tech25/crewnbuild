@@ -37,7 +37,7 @@ describe('no invented testimonials or statistics', () => {
 
   it.each([
     ['/why-us', 'On-Time, On-Budget'],
-    ['/about', 'About CREWNBUILD'],
+    ['/about', 'About Crew&Build'],
     ['/projects', 'The Garden Estate Villas'],
   ])('%s keeps its own content without invented testimonials or statistics', async (path, ownContent) => {
     open(path)
