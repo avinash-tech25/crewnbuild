@@ -1,10 +1,10 @@
-# CREWNBUILD — Technical Architecture and Design
+# Crew&Build — Technical Architecture and Design
 
 Nov 12, 2026 · @Trysol Global services Pvt Ltd
 
 ## 1. Summary
 
-This is the target technical design for CREWNBUILD: two FastAPI services and two React apps on one PostgreSQL database, `crewnbuild`, with schemas `professional` and `partner`. It restructures code, folders, security and data to industry standard **without changing any feature**: every screen, flow, rule and API behaviour described in the PRD and SRS works the same afterwards.
+This is the target technical design for Crew&Build: two FastAPI services and two React apps on one PostgreSQL database, `crewnbuild`, with schemas `professional` and `partner`. It restructures code, folders, security and data to industry standard **without changing any feature**: every screen, flow, rule and API behaviour described in the PRD and SRS works the same afterwards.
 
 ### 1.1 What changes and what does not
 
@@ -34,7 +34,7 @@ FastAPI (Python 3.12) · React 18 with Vite · PostgreSQL (database `crewnbuild`
 
 ## 2. Target architecture
 
-CREWNBUILD stays two independent services on one database: Professional (API + web app, schema `professional`) and Partner (API + web app, schema `partner`). Inside each API, every request passes the same ordered checks before it reaches data.
+Crew&Build stays two independent services on one database: Professional (API + web app, schema `professional`) and Partner (API + web app, schema `partner`). Inside each API, every request passes the same ordered checks before it reaches data.
 
 &#91;embedded content: Request path · same checks in both APIs\]
 
@@ -325,7 +325,7 @@ The connections audit (`docs/CONNECTIONS.md`, section 9) confirmed which values 
 
 ```text
 # ---- App ----
-APP_NAME=CREWNBUILD API
+APP_NAME=Crew&Build API
 ENVIRONMENT=development
 DEBUG=false
 
