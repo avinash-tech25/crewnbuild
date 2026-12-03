@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { BRAND_NAME, PARTNER_PRODUCT_NAME } from '../constants/brand.js'
 
 // The same mark the Professional app's landing header carries, so the two applications read as one
 // brand. The file is copied into Partner's own public/ folder rather than imported across
@@ -14,7 +15,7 @@ export default function Logo({ to = '/', tone = 'dark', wordmark = false }) {
     // the width the mark + gap + wordmark pair used to take (40 + 10 + 179 px, or
     // 40 + 10 + 126 px on mobile), so the navigation beside it stays where it was.
     return (
-      <Link to={to} className={`inline-flex items-center ${text}`} aria-label="CREWNBUILD Partner home">
+      <Link to={to} className={`inline-flex items-center ${text}`} aria-label={`${PARTNER_PRODUCT_NAME} home`}>
         <img
           src={WORDMARK_URL}
           alt="Crew&Build"
@@ -25,13 +26,13 @@ export default function Logo({ to = '/', tone = 'dark', wordmark = false }) {
   }
 
   return (
-    <Link to={to} className={`inline-flex items-center gap-2.5 ${text}`} aria-label="CREWNBUILD Partner home">
+    <Link to={to} className={`inline-flex items-center gap-2.5 ${text}`} aria-label={`${PARTNER_PRODUCT_NAME} home`}>
       <img
         src={LOGO_URL}
         alt=""
         className="h-10 w-10 object-contain drop-shadow-[0_7px_11px_rgba(8,62,43,.34)]"
       />
-      <span className="font-display text-lg font-extrabold tracking-tight">CREWNBUILD</span>
+      <span className="font-display text-lg font-extrabold tracking-tight">{BRAND_NAME}</span>
     </Link>
   )
 }

@@ -19,6 +19,7 @@ import SiteFooter from '../components/SiteFooter.jsx'
 import CategoryCard from '../../../shared/ui/CategoryCard.jsx'
 import { TECHNICIAN_TYPES } from '../../../shared/constants/technicianTypes.js'
 import heroRoom from '../../../assets/landing/hero-room.jpg'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 /**
  * The hero backdrop's readability scrim.
@@ -43,7 +44,7 @@ const HERO_SCRIM =
 const TRADE_ROTATION_MS = 3200
 
 const OWNER_STEPS = [
-  { icon: Home, title: 'Open Book Technician', body: 'From your CREWNBUILD House Owner or Site Engineer dashboard, choose the service you need.' },
+  { icon: Home, title: 'Open Book Technician', body: 'From your Crew&Build House Owner or Site Engineer dashboard, choose the service you need.' },
   { icon: MapPin, title: 'Matched by your PIN code', body: 'We look in your PIN code first, then the nearest localities around it.' },
   { icon: ClipboardCheck, title: 'Book in one tap', body: 'Pick a technician and send the request. You are told as soon as they accept.' },
 ]
@@ -168,7 +169,7 @@ export default function LandingPage() {
                 versions instead of overriding them -- every other page keeps the
                 classes exactly as they were. */}
             <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white backdrop-blur-[10px]">
-              <BadgeCheck className="h-3.5 w-3.5" /> Local technicians for CREWNBUILD homes
+              <BadgeCheck className="h-3.5 w-3.5" /> Local technicians for {BRAND_NAME} homes
             </span>
             <h1 className="mt-5 text-[clamp(1.6rem,min(7.4vw,5.4vh),3rem)] min-[701px]:text-[clamp(2rem,min(4.4vw,6.6vh),5rem)] font-extrabold leading-[1.05] tracking-[-0.045em] text-white drop-shadow-[0_2px_18px_rgba(6,45,31,.45)]">
               The right technician,
@@ -177,7 +178,7 @@ export default function LandingPage() {
             </h1>
             <p className="mt-5 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
               Painters, plumbers, electricians and carpenters matched to your PIN code. House Owners and Site Engineers book straight from
-              their CREWNBUILD dashboard; technicians get steady, nearby work.
+              their {BRAND_NAME} dashboard; technicians get steady, nearby work.
             </p>
             {/* Trade selector. Chooses which trade the hero image shows, exactly
                 as the Professional app's numbered tabs choose which role its hero shows.

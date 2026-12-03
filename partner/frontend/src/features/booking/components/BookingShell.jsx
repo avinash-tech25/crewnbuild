@@ -1,6 +1,7 @@
 import { Home, MapPin, RefreshCw, ShieldAlert } from 'lucide-react'
 import Logo from '../../../shared/ui/Logo.jsx'
 import { Alert, Spinner } from '../../../shared/ui/ui.jsx'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 /**
  * Frame for every booking page. Renders the page only once the the Professional app
@@ -39,16 +40,16 @@ export default function BookingShell({ session, children }) {
         {status === 'checking' && (
           <div className="flex flex-col items-center gap-3 py-24 text-oc-green" role="status">
             <Spinner className="h-8 w-8" />
-            <p className="text-sm font-bold text-oc-muted">Confirming your CREWNBUILD account…</p>
+            <p className="text-sm font-bold text-oc-muted">Confirming your {BRAND_NAME} account…</p>
           </div>
         )}
 
         {status === 'no-opener' && (
           <div className="card mx-auto max-w-lg p-8 text-center">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-oc-mint text-oc-green"><Home className="h-6 w-6" /></span>
-            <h1 className="mt-4 text-2xl font-extrabold text-oc-deep">Start from your CREWNBUILD dashboard</h1>
+            <h1 className="mt-4 text-2xl font-extrabold text-oc-deep">Start from your {BRAND_NAME} dashboard</h1>
             <p className="mt-2 text-sm text-oc-muted">
-              Technician booking is for CREWNBUILD House Owners and Site Engineers. Sign in to CREWNBUILD, open your dashboard and click
+              Technician booking is for {BRAND_NAME} House Owners and Site Engineers. Sign in to {BRAND_NAME}, open your dashboard and click
               <strong className="text-oc-ink"> Book Technician</strong>. This page will open with your account ready.
             </p>
           </div>

@@ -6,6 +6,7 @@ import SiteFooter from '../../site/components/SiteFooter.jsx'
 import { SUPPORT_EMAIL, SUPPORT_PHONE, phoneHref } from '../../../shared/constants/support.js'
 import terms from '../content/terms.js'
 import privacy from '../content/privacy.js'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 const POLICIES = [
   {
@@ -14,7 +15,7 @@ const POLICIES = [
     icon: FileText,
     title: 'Terms and Conditions',
     summary:
-      'The rules for using CREWNBUILD: your account, what Homeowners, Contractors, Service Professionals and Suppliers agree to, fees and refunds, and how disputes are handled.',
+      'The rules for using Crew&Build: your account, what Homeowners, Contractors, Service Professionals and Suppliers agree to, fees and refunds, and how disputes are handled.',
     link: 'View Terms and Conditions',
   },
   {
@@ -38,7 +39,7 @@ const card = 'rounded-2xl border border-oc-line bg-white p-6 shadow-ocsoft sm:p-
 export default function LegalHubPage() {
   useEffect(() => {
     const previous = window.document.title
-    window.document.title = 'Legal | CREWNBUILD'
+    window.document.title = `Legal | ${BRAND_NAME}`
     window.scrollTo(0, 0)
     return () => {
       window.document.title = previous
@@ -52,10 +53,10 @@ export default function LegalHubPage() {
         <div className="mx-auto grid max-w-3xl gap-5">
           <h1 className="text-3xl font-extrabold text-oc-deep sm:text-4xl">Legal</h1>
 
-          <section aria-label="Welcome to CREWNBUILD" className={`${card} border-l-4 border-l-oc-amber`}>
-            <p className="text-lg font-extrabold text-oc-deep">Welcome to CREWNBUILD</p>
+          <section aria-label={`Welcome to ${BRAND_NAME}`} className={`${card} border-l-4 border-l-oc-amber`}>
+            <p className="text-lg font-extrabold text-oc-deep">Welcome to {BRAND_NAME}</p>
             <p className="mt-2 text-[15px] leading-relaxed text-oc-muted">
-              Before you use our platform, please review our legal policies. They explain the rules for using CREWNBUILD and how
+              Before you use our platform, please review our legal policies. They explain the rules for using {BRAND_NAME} and how
               we collect, use and protect your personal data.
             </p>
           </section>

@@ -10,6 +10,7 @@ import { apiErrorMessage } from '../../../shared/api/apiClient.js'
 import ServiceSummary from '../components/ServiceSummary.jsx'
 import { createBooking, fetchRegisteredLocation, fetchService } from '../bookingApi.js'
 import BookingShell from '../components/BookingShell.jsx'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 // Long enough that the search animation reads as a step rather than a flicker.
 const MINIMUM_SEARCH_MS = 1200
@@ -365,7 +366,7 @@ export default function BookServicePage() {
                   {!stillLooking && !serviceLocation && <Alert tone="info">{NO_LOCATION_MESSAGE}</Alert>}
 
                   {!requester.has_service_location && (
-                    <Alert tone="error">Add your address and PIN code to your CREWNBUILD profile, then click Book Technician again.</Alert>
+                    <Alert tone="error">Add your address and PIN code to your {BRAND_NAME} profile, then click Book Technician again.</Alert>
                   )}
                 </div>
 

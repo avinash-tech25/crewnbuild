@@ -5,6 +5,7 @@ import { TECHNICIAN_TYPES } from '../../../shared/constants/technicianTypes.js'
 import useRequesterSession from '../useRequesterSession.js'
 import BookingShell from '../components/BookingShell.jsx'
 import MyBookings from '../components/MyBookings.jsx'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 // Each trade's card colours on this page: a soft card, a rounder tint behind
 // the figure. Presentation only -- the trades themselves are TECHNICIAN_TYPES.
@@ -35,7 +36,7 @@ export default function BookTechnicianPage() {
             </p>
             {!requester.has_service_location && (
               <div className="mt-4 max-w-2xl">
-                <Alert tone="error">Add your address and PIN code to your CREWNBUILD profile, then click Book Technician again.</Alert>
+                <Alert tone="error">Add your address and PIN code to your {BRAND_NAME} profile, then click Book Technician again.</Alert>
               </div>
             )}
           </section>

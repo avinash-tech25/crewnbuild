@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import Logo from '../../../shared/ui/Logo.jsx'
 import { technicianTypeByCode } from '../../../shared/constants/technicianTypes.js'
 import PublicWeatherIndicator from '../../weather/components/PublicWeatherIndicator.jsx'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 // The aside shows one trade at a time, in this order. It is not the order
 // TECHNICIAN_TYPES declares (that one runs Painter, Plumber, Electrician,
@@ -80,7 +81,7 @@ export default function AuthLayout({ title, subtitle, children, footer, dense = 
             up against the figure. */}
         <div className="relative mt-8">
           <p className="text-center font-display text-2xl font-extrabold tracking-tight">Work that comes to your locality.</p>
-          <p className="mt-2 text-center text-sm text-[#b9d8c5]">House Owners and Site Engineers near you book technicians through CREWNBUILD.</p>
+          <p className="mt-2 text-center text-sm text-[#b9d8c5]">House Owners and Site Engineers near you book technicians through {BRAND_NAME}.</p>
         </div>
       </aside>
       <main className={`flex min-w-0 flex-col px-5 sm:px-10 ${dense ? 'py-6' : 'py-8'}`}>
