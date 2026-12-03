@@ -12,9 +12,9 @@ from app.modules.identity.models import (
     User,
 )
 
-SUSPENDED_MESSAGE = "This account has been suspended. Contact CREWNBUILD support."
+SUSPENDED_MESSAGE = "This account has been suspended. Contact Crew&Build support."
 PARTNER_ACCOUNT_MESSAGE = (
-    "This account belongs to CREWNBUILD Partner. Please use the CREWNBUILD Partner application to continue."
+    "This account belongs to Crew&Build Partner. Please use the Crew&Build Partner application to continue."
 )
 GLOBAL_ADMIN_USE_WHATSAPP = "The Global Super Admin signs in with its mobile number and the WhatsApp code."
 HANDOFF_NOT_ALLOWED = "Book Technician is available to House Owners and Site Engineers."

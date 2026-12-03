@@ -54,7 +54,7 @@ def test_suspended_and_partner_accounts_cannot_sign_in(client: TestClient, datab
     )
     partner = client.post("/api/v1/auth/login", json={"email": "partner@example.in", "password": STRONG_PASSWORD})
     assert partner.status_code == 403
-    assert "CREWNBUILD Partner" in partner.json()["detail"]
+    assert "Crew&Build Partner" in partner.json()["detail"]
 
 
 def test_global_super_admin_has_no_password_sign_in(client: TestClient, database: Session) -> None:

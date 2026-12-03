@@ -27,14 +27,14 @@ from app.modules.requesters.repository import REQUESTER_ROLE_LABELS, REQUESTER_R
 from app.modules.requesters.schemas import RequesterProfile, RequesterSessionResponse
 
 HANDOFF_FAILED_MESSAGE = (
-    "Your CREWNBUILD session could not be verified. "
-    "Return to your CREWNBUILD dashboard and click Book Technician again."
+    "Your Crew&Build session could not be verified. "
+    "Return to your Crew&Build dashboard and click Book Technician again."
 )
 SESSION_EXPIRED_MESSAGE = (
-    "Your booking session has expired. Return to your CREWNBUILD dashboard and click Book Technician again."
+    "Your booking session has expired. Return to your Crew&Build dashboard and click Book Technician again."
 )
-NOT_ALLOWED_MESSAGE = "Book Technician is available to CREWNBUILD House Owners and Site Engineers only."
-SUSPENDED_MESSAGE = "This CREWNBUILD account has been suspended. Contact CREWNBUILD support."
+NOT_ALLOWED_MESSAGE = "Book Technician is available to Crew&Build House Owners and Site Engineers only."
+SUSPENDED_MESSAGE = "This Crew&Build account has been suspended. Contact Crew&Build support."
 
 
 def requester_profile(account: Requester, role: str) -> RequesterProfile:

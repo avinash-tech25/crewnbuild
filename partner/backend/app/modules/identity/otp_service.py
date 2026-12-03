@@ -22,6 +22,7 @@ from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.brand import BRAND_NAME, PARTNER_PRODUCT_NAME
 from app.core.config import Settings
 from app.core.security.password_hashing import hash_secret, verify_secret
 from app.database.types import naive_utc_now
@@ -156,18 +157,18 @@ class OtpService:
     def _deliver(self, email: str, code: str, purpose: str) -> bool:
         minutes = self.settings.otp_ttl_minutes
         if purpose == PURPOSE_PASSWORD_RESET:
-            action = "reset the password of your CREWNBUILD Partner account"
-            subject = "Your CREWNBUILD password reset code"
+            action = f"reset the password of your {PARTNER_PRODUCT_NAME} account"
+            subject = f"Your {BRAND_NAME} password reset code"
         elif purpose == PURPOSE_SIGNUP:
-            action = "finish creating your CREWNBUILD Partner account"
-            subject = "Your CREWNBUILD verification code"
+            action = f"finish creating your {PARTNER_PRODUCT_NAME} account"
+            subject = f"Your {BRAND_NAME} verification code"
         else:
-            action = "sign in to CREWNBUILD Partner"
-            subject = "Your CREWNBUILD sign-in code"
+            action = f"sign in to {PARTNER_PRODUCT_NAME}"
+            subject = f"Your {BRAND_NAME} sign-in code"
         text_body = (
-            f"Your CREWNBUILD code is {code}.\n\n"
+            f"Your {BRAND_NAME} code is {code}.\n\n"
             f"Use it to {action}. It expires in {minutes} minutes.\n"
-            "If you did not ask for this code, you can ignore this message.\n\nCREWNBUILD"
+            f"If you did not ask for this code, you can ignore this message.\n\n{BRAND_NAME}"
         )
         html_body = f"""
         <div style="font-family:Arial,sans-serif;line-height:1.55;color:#10231b">

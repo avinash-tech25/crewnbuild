@@ -36,7 +36,7 @@ THROTTLED_MESSAGE = "Too many sign-in attempts. Please wait a few minutes and tr
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 # Contact number only (codes go to e-mail): exactly 10 ASCII digits, as the frontend asks.
 MOBILE_PATTERN = re.compile(r"\d{10}", re.ASCII)
-SUSPENDED_MESSAGE = "This account has been suspended. Contact CREWNBUILD support."
+SUSPENDED_MESSAGE = "This account has been suspended. Contact Crew&Build support."
 INVALID_CREDENTIALS_MESSAGE = "Invalid email or password."
 ALREADY_REGISTERED = "This email is already registered. Log in instead."
 

@@ -28,5 +28,5 @@ def ensure_may_delete_own_account(user: User) -> None:
     if user.role == ROLE_PROFESSIONAL:
         raise HTTPException(
             status_code=422,
-            detail="This account belongs to CREWNBUILD Partner. Delete it from the Partner application.",
+            detail="This account belongs to Crew&Build Partner. Delete it from the Partner application.",
         )

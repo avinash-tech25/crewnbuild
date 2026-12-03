@@ -119,7 +119,7 @@ def test_staff_support_tickets(desk: Any, database: Session, mailbox: FakeEmailS
     assert answered.status_code == 200, answered.text
     assert answered.json()["status"] == "WAITING_FOR_USER"
     assert [message["author"] for message in answered.json()["messages"]] == ["STAFF"]
-    assert mailbox.sent[-1]["subject"] == f"[{reference}] Reply from CREWNBUILD Support"
+    assert mailbox.sent[-1]["subject"] == f"[{reference}] Reply from Crew&Build Support"
     notice = database.scalars(select(Notification).where(Notification.user_id == owner.id)).all()
     assert any(row.title == f"Update on {reference}" for row in notice)
     assert admin.get(f"{url}/attachment").status_code == 404

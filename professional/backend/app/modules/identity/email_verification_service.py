@@ -16,6 +16,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.brand import BRAND_NAME, BRAND_NAME_HTML
 from app.core.config import Settings
 from app.core.security.password_hashing import hash_secret, password_is_strong, verify_secret
 from app.integrations.email.email_sender import EmailSender
@@ -319,13 +320,13 @@ class EmailVerificationService:
     def send_code_email(self, email: str, code: str) -> bool:
         return self.email.send_email(
             email,
-            "Your CREWNBUILD verification code",
-            f"Your CREWNBUILD verification code is {code}.\n\n"
+            f"Your {BRAND_NAME} verification code",
+            f"Your {BRAND_NAME} verification code is {code}.\n\n"
             f"It expires in {CODE_TTL_MINUTES} minutes. If you did not ask to create an "
-            "account, you can ignore this message.\n\nRegards,\nCREWNBUILD",
+            f"account, you can ignore this message.\n\nRegards,\n{BRAND_NAME}",
             code_email_html(
                 "Verify your email",
-                "Use this code to finish creating your <strong>CREWNBUILD</strong> account:",
+                f"Use this code to finish creating your <strong>{BRAND_NAME_HTML}</strong> account:",
                 code,
                 "If you did not ask to create an account, you can ignore this message.",
             ),
@@ -334,28 +335,28 @@ class EmailVerificationService:
     def send_profile_email(self, email: str, code: str) -> bool:
         return self.email.send_email(
             email,
-            "Your CREWNBUILD email verification code",
-            f"Your CREWNBUILD email verification code is {code}.\n\n"
+            f"Your {BRAND_NAME} email verification code",
+            f"Your {BRAND_NAME} email verification code is {code}.\n\n"
             f"It expires in {CODE_TTL_MINUTES} minutes. If you did not ask to add this "
-            "address to a CREWNBUILD account, you can ignore this message.\n\nRegards,\nCREWNBUILD",
+            f"address to a {BRAND_NAME} account, you can ignore this message.\n\nRegards,\n{BRAND_NAME}",
             code_email_html(
                 "Verify your email",
-                "Use this code to verify the email address on your <strong>CREWNBUILD</strong> account:",
+                f"Use this code to verify the email address on your <strong>{BRAND_NAME_HTML}</strong> account:",
                 code,
-                "If you did not ask to add this address to a CREWNBUILD account, you can ignore this message.",
+                f"If you did not ask to add this address to a {BRAND_NAME_HTML} account, you can ignore this message.",
             ),
         )
 
     def send_reset_email(self, email: str, code: str) -> bool:
         return self.email.send_email(
             email,
-            "Your CREWNBUILD password reset code",
-            f"Use the code {code} to set a new CREWNBUILD password.\n\n"
+            f"Your {BRAND_NAME} password reset code",
+            f"Use the code {code} to set a new {BRAND_NAME} password.\n\n"
             f"It expires in {CODE_TTL_MINUTES} minutes. If you did not ask to reset your "
-            "password, you can ignore this message and your password stays unchanged.\n\nRegards,\nCREWNBUILD",
+            f"password, you can ignore this message and your password stays unchanged.\n\nRegards,\n{BRAND_NAME}",
             code_email_html(
                 "Reset your password",
-                "Use this code to set a new <strong>CREWNBUILD</strong> password:",
+                f"Use this code to set a new <strong>{BRAND_NAME_HTML}</strong> password:",
                 code,
                 "If you did not ask to reset your password, you can ignore this message and your password "
                 "stays unchanged.",
@@ -370,6 +371,6 @@ def code_email_html(heading: str, intro: str, code: str, closing: str) -> str:
           <p>{intro}</p>
           <p style="margin:20px 0;font-size:30px;font-weight:700;letter-spacing:8px;color:#0f3d2a">{escape(code)}</p>
           <p>It expires in {CODE_TTL_MINUTES} minutes. {closing}</p>
-          <p style="margin-top:24px">Regards,<br><strong>CREWNBUILD</strong></p>
+          <p style="margin-top:24px">Regards,<br><strong>{BRAND_NAME_HTML}</strong></p>
         </div>
         """

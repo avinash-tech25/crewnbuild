@@ -390,9 +390,9 @@ def send_acknowledgement(email: EmailSender, ticket: SupportTicket) -> bool:
             f"Issue:    {ticket.subject}",
             f"Status:   {taxonomy.STATUS_LABELS[ticket.status]}",
             "",
-            "Sign in to CREWNBUILD and open Contact us > My Support Tickets to follow it and read our replies.",
+            "Sign in to Crew&Build and open Contact us > My Support Tickets to follow it and read our replies.",
             "",
-            "CREWNBUILD Support",
+            "Crew&Build Support",
         ]
     )
     try:
@@ -485,7 +485,7 @@ def serialize_ticket(
                     {
                         "id": message.id,
                         "author": message.author_kind,
-                        "author_label": "CREWNBUILD Support" if message.author_kind == AUTHOR_STAFF else "You",
+                        "author_label": "Crew&Build Support" if message.author_kind == AUTHOR_STAFF else "You",
                         "body": message.body,
                         "created_at": iso_utc(message.created_at),
                     }

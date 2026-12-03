@@ -14,6 +14,7 @@ from html import escape
 
 import httpx
 
+from app.core.brand import BRAND_NAME, BRAND_NAME_HTML
 from app.core.config import Settings
 
 logger = logging.getLogger(__name__)
@@ -108,20 +109,20 @@ class EmailSender:
 
     def send_welcome_email(self, to_email: str, name: str | None = None) -> bool:
         display_name = (name or "there").strip() or "there"
-        subject = "Welcome to CREWNBUILD"
+        subject = f"Welcome to {BRAND_NAME}"
         text_body = (
             f"Hi {display_name},\n\n"
-            "Congratulations, you have created an account in CREWNBUILD.\n\n"
+            f"Congratulations, you have created an account in {BRAND_NAME}.\n\n"
             "You can now manage your construction journey from your dashboard.\n\n"
             "Regards,\n"
-            "CREWNBUILD"
+            f"{BRAND_NAME}"
         )
         html_body = f"""
         <div style="font-family:Arial,sans-serif;line-height:1.55;color:#10231b">
           <h2 style="margin:0 0 12px;color:#0f3d2a">Congratulations, {escape(display_name)}!</h2>
-          <p>You have created an account in <strong>CREWNBUILD</strong>.</p>
+          <p>You have created an account in <strong>{BRAND_NAME_HTML}</strong>.</p>
           <p>You can now manage your construction journey from your dashboard.</p>
-          <p style="margin-top:24px">Regards,<br><strong>CREWNBUILD</strong></p>
+          <p style="margin-top:24px">Regards,<br><strong>{BRAND_NAME_HTML}</strong></p>
         </div>
         """
         return self.send_email(to_email, subject, text_body, html_body)

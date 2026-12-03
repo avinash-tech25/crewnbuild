@@ -122,7 +122,7 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: SecretStr = Field(default=SecretStr(""), repr=False)
-    smtp_from_name: str = "CREWNBUILD"
+    smtp_from_name: str = "Crew&Build"
     smtp_use_tls: bool = True
     otp_ttl_minutes: int = 10
     otp_max_attempts: int = 5

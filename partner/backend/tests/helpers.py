@@ -108,7 +108,7 @@ class FakeEmail:
 
     def last_code(self) -> str:
         body = self.sent[-1][2]
-        return body.split("Your CREWNBUILD code is ")[1][:6]
+        return body.split("Your Crew&Build code is ")[1][:6]
 
 
 def add_requester(
