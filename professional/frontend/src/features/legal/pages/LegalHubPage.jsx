@@ -10,6 +10,7 @@ import { Mail, Phone } from 'lucide-react'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { SUPPORT_PHONE, phoneHref } from '../../../shared/constants/support.js'
 import { LegalShell } from '../components/LegalShell.jsx'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 export const SUPPORT_EMAIL = 'support@crewnbuild.com'
 
@@ -29,7 +30,7 @@ export function LegalHubPage() {
 
   useEffect(() => {
     const previous = document.title
-    document.title = `${t('legal.hub.title')} | CREWNBUILD`
+    document.title = `${t('legal.hub.title')} | ${BRAND_NAME}`
     window.scrollTo(0, 0)
     return () => { document.title = previous }
   }, [t])

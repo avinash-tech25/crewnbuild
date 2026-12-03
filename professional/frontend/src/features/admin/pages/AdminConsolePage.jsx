@@ -84,7 +84,7 @@ const MARKETPLACE_ROLES = [
   // Experts moved to CREWNBUILD Partner, which shares this users table. They are
   // still listed here because the accounts are real and an administrator may
   // need to find one, but the label says whose they are.
-  ['PROFESSIONAL', 'Experts (CREWNBUILD Partner)'],
+  ['PROFESSIONAL', 'Experts (Crew&Build Partner)'],
 ]
 
 // Each section names the permission it needs and the sidebar group it sits in. The

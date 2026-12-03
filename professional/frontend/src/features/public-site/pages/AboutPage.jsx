@@ -6,6 +6,7 @@ import CTASection from '../components/site/CTASection.jsx'
 import { Container, Eyebrow, Reveal, SectionHeading, SmartImage } from '../components/site/ui.jsx'
 import { IMG } from '../components/site/data.js'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 const VALUES = [
   { icon: Compass, titleKey: 'site.about.h1', blurbKey: 'site.about.h1b' },
@@ -68,7 +69,7 @@ export default function About() {
               <div className="relative overflow-hidden rounded-[2rem] shadow-[0_40px_100px_-50px_rgba(15,23,42,0.6)]">
                 <SmartImage
                   src={IMG.cranes}
-                  alt="CREWNBUILD site crew at work"
+                  alt={`${BRAND_NAME} site crew at work`}
                   className="aspect-[4/3] w-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 to-transparent" />

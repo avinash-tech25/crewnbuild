@@ -6,6 +6,7 @@ import { useAccountLinks } from "../../../../shared/auth/sessionLinks.js";
 import { useLanguage } from "../../../../i18n/LanguageContext.jsx";
 import PublicWeatherIndicator from "../../../weather/components/PublicWeatherIndicator.jsx";
 import { AppLink, AppNavLink } from "../../../../shared/navigation/AppLink.jsx";
+import { BRAND_NAME } from '../../../../shared/constants/brand.js'
 
 // A solid white bar across the top of the page. Once the visitor scrolls, the bar itself and
 // everything in it, the logo included, fades out.
@@ -111,7 +112,7 @@ function TopStrip() {
       <div className={`top-strip ${headerContainerClass} flex h-[36px] items-center gap-[18px] overflow-hidden whitespace-nowrap text-[12px] font-bold leading-none max-wide:h-[32px] max-wide:gap-3 max-wide:text-[10.5px] max-[400px]:gap-2 max-[400px]:text-[10px] max-[380px]:gap-[6px]`}>
         <span className="font-extrabold tracking-[.01em] text-oc-amber">India&apos;s Construction Network</span>
         <span aria-hidden="true" className="h-[14px] w-px shrink-0 bg-white/35 max-[350px]:hidden" />
-        <ul className="m-0 flex list-none items-center p-0 text-white/85 max-[350px]:hidden" aria-label="What you can do on CREWNBUILD">
+        <ul className="m-0 flex list-none items-center p-0 text-white/85 max-[350px]:hidden" aria-label={`What you can do on ${BRAND_NAME}`}>
           {topStripActions.map((action, index) => (
             <li key={action} className="flex items-center">
               {index > 0 && <span aria-hidden="true" className="top-strip-sep mx-[12px] h-[12px] w-px bg-white/30 max-wide:mx-2 max-[400px]:mx-[5px] max-[380px]:mx-[4px]" />}
@@ -124,7 +125,7 @@ function TopStrip() {
         <ul
           data-trust
           className="m-0 ms-auto hidden list-none items-center p-0 text-white/90 min-[900px]:flex"
-          aria-label="CREWNBUILD trust indicators"
+          aria-label={`${BRAND_NAME} trust indicators`}
         >
           {trustIndicators.map(({ label, Icon }, index) => (
             <li key={label} className="flex items-center">

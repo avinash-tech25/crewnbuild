@@ -21,6 +21,7 @@ import { useAccountLinks } from "../../../../shared/auth/sessionLinks.js";
 import { WhatsAppGlyph } from "../../../auth/components/WhatsAppGlyph.jsx";
 import { fetchSupportConfig } from "../../../support/supportApi.js";
 import { SUPPORT_PHONE, phoneHref } from "../../../../shared/constants/support.js";
+import { BRAND_NAME } from '../../../../shared/constants/brand.js'
 
 const columnHeading = "m-0 text-[10px] font-extrabold uppercase tracking-[.16em] text-oc-amber rtl:tracking-normal";
 const columnList = "flex flex-col gap-[13px] mt-[22px] p-0 list-none text-xs font-semibold leading-[1.6] text-[#b6bfb8]";
@@ -63,9 +64,9 @@ export function SiteFooter({ text, language, onSelectLanguage }) {
             <span className="block h-[52px] overflow-hidden max-md:h-[43px]"><Brand href="#top" logoOnly /></span>
             <p className="mt-5 text-xs leading-[1.8] text-[#98a19a]">{text.footer.tagline}</p>
             <div className="flex gap-[10px] mt-[26px]">
-              <a className={socialLink} href="https://www.instagram.com/crewnbuild" target="_blank" rel="noopener noreferrer" aria-label="CREWNBUILD on Instagram"><Instagram size={17} /></a>
-              <a className={socialLink} href="#linkedin" aria-label="CREWNBUILD on LinkedIn"><Linkedin size={17} /></a>
-              <a className={socialLink} href="https://www.facebook.com/profile.php?id=61595250186584" target="_blank" rel="noopener noreferrer" aria-label="CREWNBUILD on Facebook"><Facebook size={17} /></a>
+              <a className={socialLink} href="https://www.instagram.com/crewnbuild" target="_blank" rel="noopener noreferrer" aria-label={`${BRAND_NAME} on Instagram`}><Instagram size={17} /></a>
+              <a className={socialLink} href="#linkedin" aria-label={`${BRAND_NAME} on LinkedIn`}><Linkedin size={17} /></a>
+              <a className={socialLink} href="https://www.facebook.com/profile.php?id=61595250186584" target="_blank" rel="noopener noreferrer" aria-label={`${BRAND_NAME} on Facebook`}><Facebook size={17} /></a>
             </div>
           </div>
 

@@ -58,7 +58,7 @@ describe.each([
     expect(await screen.findByRole('heading', { level: 1, name: SHORT_TITLES[doc.id] }, SLOW)).toBeInTheDocument()
     await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 0))
     // No brand line, effective date, version or contents block at the top.
-    expect(screen.queryByText(/Effective date:|Version:|CREWNBUILD · crewnbuild\.com/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Effective date:|Version:|Crew&Build · crewnbuild\.com/)).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Contents' })).not.toBeInTheDocument()
     // Every heading is in the list; only the first section is shown.
     const links = within(sectionList()).getAllByRole('link')
@@ -227,7 +227,7 @@ describe('the Legal hub', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Terms & Conditions' }, SLOW)).toBeInTheDocument()
     await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 0))
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
-    expect(screen.getByText(/^Welcome to CREWNBUILD\..*please take a moment to review and agree to our legal policies.*By using our website or services, you acknowledge your understanding and acceptance of these policies\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Welcome to Crew&Build\..*please take a moment to review and agree to our legal policies.*By using our website or services, you acknowledge your understanding and acceptance of these policies\.$/)).toBeInTheDocument()
     const cards = [
       ['Terms & Conditions', 'View Detailed Terms', '/terms'],
       ['Privacy Policy', 'View Privacy Policy', '/privacy'],

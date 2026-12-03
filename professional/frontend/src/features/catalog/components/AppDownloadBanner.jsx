@@ -12,6 +12,7 @@
  * without a link ("Coming soon") -- never pointing anywhere else.
  */
 import { Search } from 'lucide-react'
+import { BRAND_NAME } from '../../../shared/constants/brand.js'
 
 const PLAY_STORE_URL = import.meta.env.VITE_PLAY_STORE_URL || ''
 const APP_STORE_URL = import.meta.env.VITE_APP_STORE_URL || ''
@@ -51,13 +52,13 @@ function StoreBadge({ href, icon, small, big, store }) {
   const className = 'inline-flex h-12 min-w-[8.5rem] items-center gap-2 rounded-xl border border-white/15 bg-black px-3 sm:min-w-[9.5rem] sm:gap-2.5 sm:px-3.5 shadow-sm transition'
   if (href) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Get the CREWNBUILD app on ${store}`} className={`${className} hover:-translate-y-0.5 hover:shadow-md`}>
+      <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Get the ${BRAND_NAME} app on ${store}`} className={`${className} hover:-translate-y-0.5 hover:shadow-md`}>
         {body}
       </a>
     )
   }
   return (
-    <span role="img" aria-label={`CREWNBUILD on ${store}: coming soon`} title="Coming soon" className={`${className} cursor-default`}>
+    <span role="img" aria-label={`${BRAND_NAME} on ${store}: coming soon`} title="Coming soon" className={`${className} cursor-default`}>
       {body}
     </span>
   )
@@ -125,7 +126,7 @@ function PhoneMockup() {
 export function AppDownloadBanner({ className = '' }) {
   return (
     <section
-      aria-label="Download the CREWNBUILD app"
+      aria-label={`Download the ${BRAND_NAME} app`}
       className={`relative overflow-hidden rounded-2xl border border-brand-100 bg-gradient-to-br from-brand-50 via-white to-amber-50/70 ${className}`}
     >
       {/* Soft brand shapes behind the content */}
@@ -136,7 +137,7 @@ export function AppDownloadBanner({ className = '' }) {
         <div>
           <h2 className="!text-[1.45rem] font-extrabold !leading-tight !tracking-tight text-graphite sm:!text-[1.75rem]">
             For better experience, download
-            <br className="hidden sm:block" /> the <span className="text-brand-700">CREWNBUILD</span> app now
+            <br className="hidden sm:block" /> the <span className="text-brand-700">{BRAND_NAME}</span> app now
           </h2>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:gap-3 md:justify-start">
             <StoreBadge href={PLAY_STORE_URL} store="Google Play" icon={<GooglePlayIcon />} small="Get it on" big="Google Play" />

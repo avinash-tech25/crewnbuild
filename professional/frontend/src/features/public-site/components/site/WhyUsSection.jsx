@@ -2,6 +2,7 @@ import { CheckCircle2, Eye, FileCheck2, Landmark, ShieldCheck, Wallet } from 'lu
 import { Container, Eyebrow, Reveal, SmartImage } from './ui.jsx'
 import { IMG } from './data.js'
 import { useLanguage } from '../../../../i18n/LanguageContext.jsx'
+import { BRAND_NAME } from '../../../../shared/constants/brand.js'
 
 const REASONS = [
   { icon: Landmark, titleKey: 'site.why.r1t', blurbKey: 'site.why.r1b' },
@@ -24,7 +25,7 @@ export default function WhyUsSection() {
               <div className="relative overflow-hidden rounded-[2rem] shadow-[0_40px_100px_-50px_rgba(15,23,42,0.6)]">
                 <SmartImage
                   src={IMG.teamWork}
-                  alt="CREWNBUILD engineers reviewing plans on site"
+                  alt={`${BRAND_NAME} engineers reviewing plans on site`}
                   className="aspect-[4/5] w-full object-cover sm:aspect-[5/5]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 to-transparent" />
