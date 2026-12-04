@@ -5,7 +5,8 @@ TEST_OTP_LOGIN_ENABLED.
     python -m app.seeds.seed_test_accounts --allow-database-host <host>   (staging database)
 
 Creates, only where missing, a House Owner on 9000000001, a Builder on 9000000002, a
-Material Supplier on 9000000004 and a Site Engineer on 9000000005, each with a complete
+Material Supplier on 9000000004, a Site Engineer on 9000000005, an Equipment Supplier on
+9000000006 and a Labour Supplier on 9000000007, each with a complete
 profile (a verified example.com e-mail, the demo address and the demo pincode, and the
 role's required fields) so that sign-in opens the dashboard rather than the pincode step
 or Complete Profile. Like phone-first sign-up, the password is random and unusable.
@@ -41,7 +42,11 @@ from app.modules.accounts.models import (
     OwnerProfile,
     SupplierProfile,
 )
-from app.modules.accounts.service import MATERIAL_SUPPLIER_CATEGORY
+from app.modules.accounts.service import (
+    EQUIPMENT_SUPPLIER_CATEGORY,
+    LABOR_SUPPLIER_CATEGORY,
+    MATERIAL_SUPPLIER_CATEGORY,
+)
 from app.modules.identity.models import (
     DEFAULT_COUNTRY,
     ROLE_BUILDER,
@@ -73,6 +78,18 @@ DEMO_EMAILS = {
     ROLE_BUILDER: "test-builder@example.com",
     ROLE_SUPPLIER: "test-supplier@example.com",
     ROLE_ENGINEER: "test-site-engineer@example.com",
+}
+# The other supplier numbers, each with its own address (DEMO_EMAILS has one per role).
+DEMO_SUPPLIER_EMAILS = {
+    "9000000006": "test-equipment-supplier@example.com",
+    "9000000007": "test-labour-supplier@example.com",
+}
+# Each supplier number's Supplier Category and what it supplies: a value the sign-up form
+# offers that category (a material, an equipment name, a trade from LABOR_TRADES).
+SUPPLIER_TEST_PROFILES = {
+    "9000000004": (MATERIAL_SUPPLIER_CATEGORY, "Cement"),
+    "9000000006": (EQUIPMENT_SUPPLIER_CATEGORY, "Concrete Mixer"),
+    "9000000007": (LABOR_SUPPLIER_CATEGORY, "Mason"),
 }
 DEMO_ABOUT = "Demo account for testing. Not a real business."
 
@@ -161,11 +178,12 @@ def role_profile(
             services_offered="Residential construction",
         )
     if account.role == ROLE_SUPPLIER:
+        supplier_category, supplies = SUPPLIER_TEST_PROFILES[account.phone]
         return SupplierProfile(
             user_id=user.id,
             store_name=account.name,
-            categories="Cement",
-            supplier_category=MATERIAL_SUPPLIER_CATEGORY,
+            categories=supplies,
+            supplier_category=supplier_category,
             about=DEMO_ABOUT,
             delivery_locations=DEMO_CITY,
         )
@@ -206,28 +224,40 @@ def provision(database: Session, settings: Settings, allowed_host: str | None = 
         if phone_in_use(database, phone):
             outcome[phone] = (CONFLICT, f"{label}: CONFLICT, number held by another account; left unchanged")
             continue
-        email = DEMO_EMAILS[account.role]
+        email = demo_email(account)
         if users.get_by_email(email) is not None:
             outcome[phone] = (CONFLICT, f"{label}: CONFLICT, {email} held by another account; left unchanged")
             continue
-        user = User(
-            name=account.name,
-            email=email,
-            email_verified_at=utc_now(),
-            phone=phone,
-            password_hash=hash_secret(secrets.token_urlsafe(32)),
-            role=account.role,
-            address=DEMO_ADDRESS,
-            pincode=DEMO_PINCODE,
-            location=DEMO_LOCATION,
-            country_code=DEFAULT_COUNTRY,
-        )
-        database.add(user)
-        database.flush()
-        database.add(role_profile(account, user))
+        create_test_account(database, account)
         database.commit()
         outcome[phone] = (CREATED, f"{label}: created")
     return outcome
+
+
+def demo_email(account: OtpTestAccount) -> str:
+    return DEMO_SUPPLIER_EMAILS.get(account.phone) or DEMO_EMAILS[account.role]
+
+
+def create_test_account(database: Session, account: OtpTestAccount) -> User:
+    """Add one test account and its complete role profile (flushed, not committed). The
+    caller has checked that the number and the e-mail are free."""
+    user = User(
+        name=account.name,
+        email=demo_email(account),
+        email_verified_at=utc_now(),
+        phone=account.phone,
+        password_hash=hash_secret(secrets.token_urlsafe(32)),
+        role=account.role,
+        address=DEMO_ADDRESS,
+        pincode=DEMO_PINCODE,
+        location=DEMO_LOCATION,
+        country_code=DEFAULT_COUNTRY,
+    )
+    database.add(user)
+    database.flush()
+    database.add(role_profile(account, user))
+    database.flush()
+    return user
 
 
 def allowed_host_from(argv: list[str]) -> str | None:

@@ -2,10 +2,11 @@
 
     python -m app.seeds.seed_master_catalog
 
-Runs app/seeds/master_catalog_seed.sql, one DO block, in one transaction: units,
-brands, categories, subcategories, products and variants are added where missing,
-nothing existing is changed or deleted, and any failed check rolls the whole run back.
-The script's own messages ("Added ...", "Exists ...", the CHECK lines) are printed.
+The whole catalog -- Cement, Steel, Aggregates, Bricks and Pipes -- is one file next to
+this one, master_catalog_seed.sql: one DO block, in one transaction. It adds units,
+brands, categories, subcategories, products and variants only where missing; nothing
+existing is changed or deleted, and any failed check rolls the run back. Run again, it
+adds nothing. Its own messages ("Added ...", "Exists ...", the CHECK lines) are printed.
 
 Reference data, not an account, so it runs in every environment, production
 included. The catalog tables must exist (the Professional baseline creates them);
@@ -26,7 +27,7 @@ def seed_sql() -> str:
 
 
 def run(engine: Engine) -> list[str]:
-    """Run the seed in one transaction; the PostgreSQL notices it raised, in order."""
+    """Run the seed; return the PostgreSQL notices it raised, in order."""
     with engine.begin() as connection:
         raw = connection.connection.driver_connection
         notices: list[str] = []

@@ -22,12 +22,8 @@ import { useLiveEventsConnection, useLiveRefresh } from '../hooks/useLiveRefresh
  * green surface and the icons read as one family rather than a row of
  * separate badges.
  *
- *   inactive   translucent tile, soft brand-green glyph (ocbrand-300)
- *   active     deep-green tile and glyph, on the amber pill
- *
- * Neither state uses a solid white tile. The selected item is already marked
- * by the amber pill behind it and by its deep-green label; a white block on
- * top of that only punched a hole in the strip.
+ *   inactive   translucent white tile, white glyph
+ *   active     faint green tile and deep-green glyph, on the yellow pill
  *
  * The h-7 w-7 footprint and the button's gap are exactly what the previous
  * tile occupied, so nothing in the strip reflows. Flat by design: no
@@ -40,8 +36,8 @@ function NavIcon({ icon: Icon, active }) {
       aria-hidden="true"
       className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors duration-200 ${
         active
-          ? 'bg-oc-deep/12 text-oc-deep ring-1 ring-oc-deep/20'
-          : 'bg-white/10 text-ocbrand-300 ring-1 ring-white/15 group-hover:bg-white/20 group-hover:text-oc-mint'
+          ? 'bg-oc-deep/10 text-oc-deep ring-1 ring-oc-deep/15'
+          : 'bg-white/10 text-white ring-1 ring-white/20'
       }`}
     >
       <Icon className="h-4 w-4" strokeWidth={2} />
@@ -49,7 +45,9 @@ function NavIcon({ icon: Icon, active }) {
   )
 }
 
-function SidebarNavItem({ item, active, collapsed, onClick, onHover, onHoverEnd }) {
+// `divided`: a thin divider in the gap before the item (every item but the first),
+// drawn as a pseudo-element so the items stay direct neighbours in the DOM.
+function SidebarNavItem({ item, active, divided, collapsed, onClick, onHover, onHoverEnd }) {
   const Icon = item.icon
   const badgeCount = Number(item.badge || 0)
   return (
@@ -61,23 +59,24 @@ function SidebarNavItem({ item, active, collapsed, onClick, onHover, onHoverEnd 
       onMouseLeave={onHoverEnd}
       onFocus={(event) => onHover(item.label, event.currentTarget)}
       onBlur={onHoverEnd}
-      className={`group relative flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_22px_-14px_rgba(15,23,42,0.4)] ${
+      className={`group relative flex shrink-0 items-center gap-2.5 rounded-full px-3.5 py-2 text-[14px] font-semibold leading-5 transition-all duration-200 ${
         collapsed ? 'justify-center' : ''
       } ${
+        divided ? "before:pointer-events-none before:absolute before:-left-[9px] before:top-1/2 before:h-7 before:w-px before:-translate-y-1/2 before:bg-white/30 before:content-['']" : ''
+      } ${
         active
-          // The landing page's amber, so the selected item carries the brand
-          // accent against the deep green strip instead of a second green.
-          ? 'dash-nav-amber bg-[linear-gradient(180deg,#f9c85f_0%,#f4b740_52%,#e9a92f_100%)] text-oc-deep shadow-[0_10px_22px_-12px_rgba(0,0,0,0.55)] ring-1 ring-[rgba(8,62,43,.18)]'
-          // Light on the dark strip. Hovering lifts it with a translucent white
-          // wash rather than a colour of its own, so the bar stays green.
-          : 'text-white/80 hover:bg-white/10 hover:text-white'
+          // The selected item is a yellow pill with deep-green text on the green strip
+          // (`dash-nav-amber` keeps the text dark in dark mode).
+          ? 'dash-nav-amber bg-oc-amber text-oc-deep shadow-[0_8px_18px_-10px_rgba(0,0,0,0.5)]'
+          // White text on the green strip; only the selected item turns yellow.
+          : 'text-white'
       }`}
     >
       {/* `bareIcon` (opt-in per item): the icon on its own, a little larger,
-          light mint on the green strip and dark on the amber pill. Items
-          without it keep the boxed icon unchanged. */}
+          white on the green strip and deep green on the yellow pill. Items
+          without it keep the boxed icon. */}
       {Icon && (item.bareIcon
-        ? <Icon aria-hidden="true" className={`h-5 w-5 shrink-0 transition-colors duration-200 ${active ? 'text-oc-deep' : 'text-[#c4ead4] group-hover:text-white'}`} strokeWidth={1.8} />
+        ? <Icon aria-hidden="true" className={`h-5 w-5 shrink-0 transition-colors duration-200 ${active ? 'text-oc-deep' : 'text-white'}`} strokeWidth={1.8} />
         : <NavIcon icon={Icon} active={active} />)}
       {!collapsed && <span className="truncate">{item.label}</span>}
       {item.hasDot && (
@@ -85,7 +84,7 @@ function SidebarNavItem({ item, active, collapsed, onClick, onHover, onHoverEnd 
       )}
       {!item.hasDot && badgeCount > 0 && (
         <span className={`grid h-4 min-w-4 shrink-0 place-items-center rounded-full px-1 text-[9px] font-extrabold leading-none tabular-nums ${
-          active ? 'bg-oc-deep text-oc-amber' : 'bg-oc-sunken text-oc-muted'
+          active ? 'bg-oc-deep text-oc-amber' : 'bg-oc-amber text-oc-deep'
         } ${collapsed ? 'absolute right-2 top-2' : 'ml-auto'}`}>
           {badgeCount > 9 ? '9+' : badgeCount}
         </span>
@@ -117,12 +116,13 @@ export function DashboardSidebar({ items, activeId, onNav, collapsed }) {
 
   return (
     <div className="flex items-center gap-2">
-      <nav aria-label={t('ui.shared.dashboardNav')} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-        {items.map((item) => (
+      <nav aria-label={t('ui.shared.dashboardNav')} className="flex min-w-0 flex-1 items-center gap-4 overflow-x-auto">
+        {items.map((item, index) => (
           <SidebarNavItem
             key={item.id}
             item={item}
             active={item.id === activeId}
+            divided={index > 0}
             collapsed={collapsed}
             onClick={() => onNav(item.id)}
             onHover={showTooltip}
@@ -605,7 +605,8 @@ export default function DashboardShell({
             restyle every nav button. The inner container repeats <main>'s own
             width and padding so the items line up with the content below. */}
         {showNav && (
-          <div className="dash-nav-strip shrink-0 border-b border-oc-deep bg-oc-deep">
+          // Deep green, under the white bar above.
+          <div className="dash-nav-strip shrink-0 border-b-2 border-oc-deep bg-oc-deep">
             {/* py-1 rather than py-2: the strip was 61px against the 56px
                 header above it, so the secondary bar read as the taller of the
                 two. Trimming only this wrapper's vertical padding takes it to

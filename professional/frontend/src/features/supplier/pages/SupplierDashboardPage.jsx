@@ -64,6 +64,8 @@ const NAV_PATHS = {
   // Labor Supplier only (laborNav).
   laborServices: '/supplier/labor-services',
   laborAssignments: '/supplier/assignments',
+  laborWorkers: '/supplier/workers',
+  laborAttendance: '/supplier/attendance',
   // Equipment Supplier only (equipmentNav).
   equipmentInventory: '/supplier/equipment',
   equipmentAssignments: '/supplier/equipment-assignments',
@@ -106,6 +108,8 @@ import NewRequestToast from '../../requests/components/NewRequestToast.jsx'
 import { projectRequestItems, purchaseRequestItems, supplierJobRequestItems } from '../../../shared/utils/requestInbox.js'
 import { fetchLaborServices, fetchLaborTrades, fetchSupplierLaborRequests, LABOR_SUPPLIER_CATEGORY } from '../../labour/labourApi.js'
 import { LaborAssignmentsSection, LaborRequestsSection, LaborServicesSection, LaborSupplierStatsGrid } from '../../labour/components/SupplierLaborSections.jsx'
+import { WorkerRegisterSection } from '../../labour/components/WorkerRegisterSection.jsx'
+import { LabourAttendanceMonitor } from '../../labour/components/LabourAttendanceMonitor.jsx'
 import { EQUIPMENT_SUPPLIER_CATEGORY, fetchEquipmentItems, fetchSupplierEquipmentRequests } from '../../equipment/equipmentApi.js'
 import { EquipmentAssignmentsSection, EquipmentInventorySection, EquipmentRequestsSection, EquipmentSupplierStatsGrid } from '../../equipment/components/SupplierEquipmentSections.jsx'
 import WeatherNavButton from '../../weather/components/WeatherNavButton.jsx'
@@ -755,6 +759,10 @@ export default function SupplierDashboard() {
         {activeId === 'laborAssignments' && isLaborSupplier && (
           <LaborAssignmentsSection requests={laborRequestList} services={laborServiceList} refreshKey={laborRefreshKey} />
         )}
+
+        {activeId === 'laborWorkers' && isLaborSupplier && <WorkerRegisterSection trades={laborTrades} />}
+
+        {activeId === 'laborAttendance' && isLaborSupplier && <LabourAttendanceMonitor trades={laborTrades} />}
 
         {activeId === 'requests' && isEquipmentSupplier && (
           <>

@@ -22,7 +22,12 @@ from app.modules.identity.models import ROLE_ENGINEER, ROLE_OWNER, ROLE_SITE_ENG
 from app.modules.identity.policies import session_role
 from app.modules.marketplace.cart import ensure_buyer, ensure_buyer_project_access, ensure_supplier_approved
 from app.modules.marketplace.listing_service import ensure_material_supplier
-from app.modules.marketplace.listings import supplier_product_stock_state, tiers_for, unit_price_for
+from app.modules.marketplace.listings import (
+    ensure_catalog_listing,
+    supplier_product_stock_state,
+    tiers_for,
+    unit_price_for,
+)
 from app.modules.marketplace.models import (
     STATUS_ACCEPTED,
     STATUS_FULFILLED,
@@ -247,6 +252,8 @@ class MaterialRequestService:
                 raise HTTPException(
                     status_code=409, detail="This product is no longer listed; the order cannot be accepted."
                 )
+            # Accepting commits to a new order: only an active Master Catalog product.
+            ensure_catalog_listing(self.database, product)
             committed = self.accepted_unfulfilled_quantity(product_id, exclude_ids=[row.id for row in rows])
             free = float(product.quantity or 0) - committed
             if wanted[product_id] > free:
@@ -372,7 +379,8 @@ class MaterialRequestService:
                 material_name=row.material_name,
                 quantity=row.quantity,
                 unit=row.unit,
-                cost=money(product.price) * row.quantity,
+                # The unit price agreed on the order line, never the listing's price today.
+                cost=money(row.price) * row.quantity,
             )
         )
         self.database.add(
@@ -479,6 +487,7 @@ class MaterialRequestService:
             ).first()
             if not product or requested.quantity <= 0:
                 raise HTTPException(status_code=400, detail="Invalid supplier product or quantity")
+            ensure_catalog_listing(self.database, product)
             if product.quantity <= 0:
                 raise HTTPException(status_code=409, detail=f"{product.name} is out of stock")
             if requested.quantity > product.quantity:

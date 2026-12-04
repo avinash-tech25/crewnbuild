@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from app.core.local_time import local_iso, local_today
 from app.database.types import naive_utc_now
 from app.modules.identity.models import ROLE_BUILDER, ROLE_ENGINEER, ROLE_SUPPLIER, User
+from app.modules.labour_supply.daily_totals import COUNT_FIELDS, load_request_days
 from app.modules.labour_supply.models import (
     LABOR_REQUEST_STATUSES,
     LABOR_SUPPLIER_CATEGORY,
@@ -40,7 +41,6 @@ from app.modules.labour_supply.models import (
     STATUS_COMPLETED,
     STATUS_PENDING,
     STATUS_REJECTED,
-    LaborDailyRecord,
     LaborRequest,
 )
 from app.modules.labour_supply.models import LaborService as LaborServiceRow
@@ -54,6 +54,7 @@ from app.modules.labour_supply.schemas import (
     LaborServiceCreate,
     LaborServiceUpdate,
 )
+from app.modules.labour_supply.worker_repository import WorkerRepository
 from app.modules.marketplace.order_service import supplier_store_name
 from app.modules.messaging.live_events import queue_live_hint
 from app.modules.projects.access import engineer_has_project_access, ensure_contractor_project_access, ensure_role
@@ -93,28 +94,11 @@ def wanted_status(status: str | None) -> str | None:
     return wanted
 
 
-def daily_record_payload(record: LaborDailyRecord) -> dict[str, Any]:
-    return {
-        "id": record.id,
-        "labor_request_id": record.labor_request_id,
-        "work_date": record.work_date,
-        "present_count": record.present_count,
-        "absent_count": record.absent_count,
-        "half_day_count": record.half_day_count,
-        "overtime_workers": record.overtime_workers,
-        "overtime_hours": float(record.overtime_hours or 0),
-        "activity": record.activity,
-        "notes": record.notes,
-        "recorded_by_id": record.recorded_by_id,
-        "created_at": local_iso(record.created_at),
-        "updated_at": local_iso(record.updated_at),
-    }
-
-
 class LaborSupplyService:
     def __init__(self, database: Session) -> None:
         self.database = database
         self.repository = LaborSupplyRepository(database)
+        self.workers = WorkerRepository(database)
 
     # ---- payloads ----
 
@@ -140,6 +124,8 @@ class LaborSupplyService:
         engineer = self.repository.get_user(row.engineer_id)
         contractor = self.repository.get_user(row.contractor_id)
         assignment = self.repository.get_assignment(row.supplier_assignment_id)
+        named_ever = self.workers.request_allocations(row.id, include_released=True)
+        named = [allocation for allocation in named_ever if allocation.released_at is None]
         return {
             "id": row.id,
             "project_id": row.project_id,
@@ -156,6 +142,10 @@ class LaborSupplyService:
             "trade": row.trade,
             "workers_required": row.workers_required,
             "workers_allocated": row.workers_allocated,
+            # Named workers serving the request now, and whether its days are kept worker
+            # by worker (any worker ever named): the daily counts are then read-only.
+            "workers_named": len(named),
+            "worker_managed": bool(named_ever) or self.workers.has_attendance(row.id),
             "start_date": row.start_date,
             "end_date": row.end_date,
             "work_description": row.work_description,
@@ -550,7 +540,8 @@ class LaborSupplyService:
     # ---- attendance ----
 
     def daily_records(self, row: LaborRequest) -> list[dict[str, Any]]:
-        return [daily_record_payload(record) for record in self.repository.list_daily_records(row.id)]
+        """Every reader (engineer, builder, supplier) gets the one calculation."""
+        return load_request_days(self.database, row).payloads()
 
     def list_labor_daily_records(self, request_id: uuid.UUID, user: User) -> list[dict[str, Any]]:
         return self.daily_records(self.readable_request(request_id, user))
@@ -558,7 +549,9 @@ class LaborSupplyService:
     def put_labor_daily_record(
         self, request_id: uuid.UUID, work_date: date, payload: LaborDailyRecordPut, user: User
     ) -> dict[str, Any]:
-        """Create or replace the one record for this assignment and date."""
+        """Create or replace the one record for this assignment and date. Once a worker is
+        named on the request its counts come from the worker-wise attendance: only the
+        activity and notes are saved here, and counts that differ are refused."""
         row = self.engineer_request(request_id, user, lock=True)
         if row.status != STATUS_ACCEPTED:
             raise HTTPException(
@@ -571,24 +564,34 @@ class LaborSupplyService:
             raise HTTPException(status_code=400, detail="This date is after the assignment's end date.")
         if work_date > local_today():
             raise HTTPException(status_code=400, detail="Attendance cannot be recorded for a future date.")
-        counted = payload.present_count + payload.absent_count + payload.half_day_count
-        if counted > (row.workers_allocated or 0):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Present + absent + half-day ({counted}) cannot exceed the "
-                f"{row.workers_allocated} allocated workers.",
-            )
-        if payload.overtime_workers > payload.present_count + payload.half_day_count:
-            raise HTTPException(status_code=400, detail="Overtime workers cannot exceed the workers present.")
-        if payload.overtime_workers == 0 and payload.overtime_hours > 0:
-            raise HTTPException(status_code=400, detail="Overtime hours need at least one overtime worker.")
-        record_id = self.repository.upsert_daily_record(
-            row.id, work_date, user.id, payload.model_dump(), naive_utc_now()
-        )
+        days = load_request_days(self.database, row)
+        sent = payload.model_dump()
+        if days.worker_managed:
+            shown = days.payload(work_date)
+            if any(sent[name] is not None and float(sent[name]) != float(shown[name]) for name in COUNT_FIELDS):
+                raise HTTPException(
+                    status_code=409,
+                    detail="Workers are named on this request, so the day's counts come from the worker-wise "
+                    "attendance. Only the activity and notes can be saved here.",
+                )
+            # A count-only record made before any worker was named keeps its counts.
+            values = {**days.counts_to_store(work_date), "activity": payload.activity, "notes": payload.notes}
+        else:
+            values = {**sent, **{name: sent[name] or 0 for name in COUNT_FIELDS}}
+            counted = values["present_count"] + values["absent_count"] + values["half_day_count"]
+            if counted > (row.workers_allocated or 0):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Present + absent + half-day ({counted}) cannot exceed the "
+                    f"{row.workers_allocated} allocated workers.",
+                )
+            if values["overtime_workers"] > values["present_count"] + values["half_day_count"]:
+                raise HTTPException(status_code=400, detail="Overtime workers cannot exceed the workers present.")
+            if values["overtime_workers"] == 0 and values["overtime_hours"] > 0:
+                raise HTTPException(status_code=400, detail="Overtime hours need at least one overtime worker.")
+        self.repository.upsert_daily_record(row.id, work_date, user.id, values, naive_utc_now())
         # A hint, not a notification: attendance is saved daily and must not spam.
         queue_live_hint(self.database, row.supplier_id)
         self.repository.commit()
-        record = self.repository.get_daily_record_fresh(record_id)
-        if record is None:  # pragma: no cover - the row was just written
-            raise HTTPException(status_code=404, detail="Labor request not found")
-        return daily_record_payload(record)
+        self.database.expire_all()
+        return load_request_days(self.database, row).payload(work_date)

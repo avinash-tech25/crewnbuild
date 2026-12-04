@@ -42,6 +42,31 @@ export const updateLaborRequest = (id, payload) => write('PATCH', `/labor-reques
 export const fetchLaborDailyRecords = (id) => read(`/labor-requests/${id}/daily-records`)
 export const saveLaborDailyRecord = (id, workDate, payload) => write('PUT', `/labor-requests/${id}/daily-records/${workDate}`, payload)
 
+// ---- Labour Supplier: Worker Register, named allocation, read-only attendance ----
+export const fetchLabourWorkers = (filters = {}) => read('/labor/workers', filters)
+export const fetchLabourWorker = (id) => read(`/labor/workers/${id}`)
+export const createLabourWorker = (payload) => write('POST', '/labor/workers', payload)
+export const updateLabourWorker = (id, payload) => write('PATCH', `/labor/workers/${id}`, payload)
+export const allocateRequestWorkers = (requestId, workerIds) => write('POST', `/labor/requests/${requestId}/workers`, { worker_ids: workerIds })
+export const releaseRequestWorker = (requestId, workerId) => write('DELETE', `/labor/requests/${requestId}/workers/${workerId}`)
+export const fetchSupplierWorkerAttendance = (filters = {}) => read('/labor/attendance', filters)
+export const fetchSupplierAttendanceSummary = (dateFrom, dateTo) => read('/labor/attendance/summary', { date_from: dateFrom, date_to: dateTo })
+export const fetchSupplierMonthlyReport = (month) => read('/labor/attendance/monthly', { month })
+export const raiseAttendanceDispute = (attendanceId, payload) => write('POST', `/labor/attendance/${attendanceId}/disputes`, payload)
+export const fetchSupplierDisputes = (status) => read('/labor/disputes', status ? { status } : {})
+
+// ---- one request: named workers, the Site Engineer's worker-wise sheet, disputes ----
+export const fetchRequestWorkers = (requestId) => read(`/labor-requests/${requestId}/workers`)
+export const fetchRequestWorkerAttendance = (requestId, workDate) => read(`/labor-requests/${requestId}/worker-attendance`, workDate ? { date: workDate } : {})
+export const saveWorkerAttendance = (requestId, workDate, entries) => write('PUT', `/labor-requests/${requestId}/worker-attendance/${workDate}`, { entries })
+export const fetchRequestDisputes = (requestId, status) => read(`/labor-requests/${requestId}/disputes`, status ? { status } : {})
+export const resolveAttendanceDispute = (disputeId, decision, note) => write('POST', `/labor-disputes/${disputeId}/resolve`, { decision, note: note || null })
+
+// ---- the project's builder: overtime ----
+export const fetchProjectOvertime = (projectId, status) => read(`/projects/${projectId}/labor-overtime`, status ? { status } : {})
+export const decideOvertime = (attendanceId, decision, note) => write('POST', `/labor-attendance/${attendanceId}/overtime`, { decision, note: note || null })
+export const fetchAttendanceAudit = (attendanceId) => read(`/labor-attendance/${attendanceId}/audit`)
+
 // The server's own message, readable: a string detail, or the first 422 field error.
 export function laborErrorMessage(error, fallback) {
   const detail = error?.response?.data?.detail

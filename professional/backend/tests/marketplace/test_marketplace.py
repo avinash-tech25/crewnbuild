@@ -40,7 +40,7 @@ from app.modules.messaging.models import Notification
 from app.modules.projects import daily_window
 from app.modules.projects.models import ProjectEngineer, ProjectRequest
 from app.modules.site_operations import service as site_service
-from app.modules.site_operations.models import CostMaterialInventory
+from app.modules.site_operations.models import CostMaterialInventory, MaterialLog
 
 # 10:30 in India on the test day, stored as UTC.
 FULFILLED_AT = datetime(2026, 11, 12, 5, 0)
@@ -223,16 +223,17 @@ def test_a_supplier_manages_only_its_own_listings(client: TestClient, database: 
     refused = list_product(rival, catalog)
     assert (refused.status_code, detail(refused)) == (403, "Only a Material Supplier can manage material products.")
 
+    # The free-form add is retired: a listing comes from the Master Catalog.
+    own = {"name": "Bricks", "category": "Masonry", "unit": "nos", "price": 8, "quantity": 1000}
+    retired = seller.post("/supplier-products", json=own)
+    assert (retired.status_code, retired.json()["detail"]["code"]) == (410, "CATALOG_PRODUCT_REQUIRED")
+    assert len(seller.get("/supplier-products").json()) == 2  # nothing was added
+    # A listing made the old way before (it has its own picture) is still wired into file access.
     picture = uuid.uuid4()
-    own = {"name": "Bricks", "category": "Masonry", "unit": "nos", "price": 8, "quantity": 1000,
-           "image_url": f"/files/{picture}"}  # fmt: skip
-    assert seller.post("/supplier-products", json=own).json()["name"] == "Bricks"
-    # Wired back into file access: a picture on the supplier's own listing.
+    database.add(SupplierProduct(supplier_id=seller.user.id, **own, image_url=f"/files/{picture}"))
+    database.commit()
     assert account_links.is_supplier_listing_image(database, seller.user.id, picture)
     assert not account_links.is_supplier_listing_image(database, rival.user.id, picture)
-    assert detail(seller.post("/supplier-products", json={**own, "name": " "})) == (
-        "Name, material category, and unit are required"
-    )
 
     # Wired back into the catalog: offers, the listing count, a supplier's media.
     offers = house_owner.get(f"/catalog/products/{catalog.product_id}/offers").json()["offers"]
@@ -352,6 +353,71 @@ def test_one_line_decisions_and_buyer_refusals(client: TestClient, database: Ses
     assert [item["store_name"] for item in products["products"]] == ["Rao Stores"] and products["restricted"]
     cleared = house_owner.delete("/cart", params={"project_id": contract_project})
     assert cleared.json()["item_count"] == 0
+
+
+def test_new_orders_name_only_active_catalog_listings_and_keep_the_agreed_price(
+    client: TestClient, database: Session, catalog: Catalog
+) -> None:
+    seller = supplier(client, database)
+    listing_id = list_product(seller, catalog).json()["id"]  # 400 less 10% = 360
+    house_owner = owner(client, database)
+    project_id = create_project(house_owner, construction_type="SELF_CONSTRUCTION")["id"]
+    order = {"project_id": project_id, "supplier_id": str(seller.user.id),
+             "items": [{"product_id": listing_id, "quantity": 2}]}  # fmt: skip
+    not_in_catalog = "This product is no longer available in the Master Catalog, so it cannot be ordered."
+
+    # A listing made the old free-form way (no catalog product) cannot start an order.
+    legacy = SupplierProduct(supplier_id=seller.user.id, name="Bricks", category="Masonry", unit="nos",
+                             price=8, quantity=1000)  # fmt: skip
+    database.add(legacy)
+    database.commit()
+    refused = house_owner.post(
+        "/cart/items", json={"project_id": project_id, "product_id": str(legacy.id), "quantity": 1}
+    )
+    assert (refused.status_code, detail(refused)) == (400, not_in_catalog)
+    legacy_order = {**order, "items": [{"product_id": str(legacy.id), "quantity": 1}]}
+    refused = house_owner.post("/material-requests", json=legacy_order)
+    assert (refused.status_code, detail(refused)) == (400, not_in_catalog)
+
+    # A pending line whose catalog product is then deactivated: hidden, not orderable, not accepted.
+    pending = house_owner.post("/material-requests", json=order).json()["items"][0]["id"]
+    in_cart = house_owner.post("/cart/items", json={"project_id": project_id, "product_id": listing_id, "quantity": 1})
+    item_id = in_cart.json()["items"][0]["id"]
+    product = uuid.UUID(catalog.product_id)
+    database.execute(update(CatalogProduct).where(CatalogProduct.id == product).values(is_active=False))
+    database.commit()
+    assert seller.get("/supplier-products").json() == []
+    for answer in (
+        house_owner.post("/cart/items", json={"project_id": project_id, "product_id": listing_id, "quantity": 1}),
+        house_owner.patch(f"/cart/items/{item_id}", json={"quantity": 2}),
+        house_owner.post("/material-requests", json=order),
+        house_owner.post("/cart/checkout", json={"project_id": project_id, "supplier_id": str(seller.user.id)}),
+        seller.post(f"/supplier/material-requests/{pending}/respond", json={"action": "ACCEPT"}),
+    ):
+        assert (answer.status_code, detail(answer)) == (400, not_in_catalog), answer.text
+    database.execute(update(CatalogProduct).where(CatalogProduct.id == product).values(is_active=True))
+    # The same for a deactivated variant.
+    variant = uuid.UUID(catalog.variant_id)
+    database.execute(update(CatalogProductVariant).where(CatalogProductVariant.id == variant).values(is_active=False))
+    database.commit()
+    assert seller.get("/supplier-products").json() == []
+    refused = house_owner.patch(f"/cart/items/{item_id}", json={"quantity": 2})
+    assert (refused.status_code, detail(refused)) == (400, not_in_catalog)
+    database.execute(update(CatalogProductVariant).where(CatalogProductVariant.id == variant).values(is_active=True))
+    database.commit()
+
+    # Accepted at 360 a bag; the supplier then raises the listing to 999. Fulfilment
+    # costs the delivery at the agreed 360, never at today's price.
+    respond = f"/supplier/material-requests/{pending}/respond"
+    assert seller.post(respond, json={"action": "ACCEPT"}).json()["status"] == "ACCEPTED"
+    assert seller.patch(f"/supplier-products/{listing_id}/price", json={"price": 999}).json()["price"] == 999
+    fulfilled = seller.post(respond, json={"action": "FULFILL"})
+    assert fulfilled.json()["status"] == "FULFILLED", fulfilled.text
+    log = database.scalars(select(MaterialLog).where(MaterialLog.project_id == uuid.UUID(project_id))).one()
+    assert (log.quantity, float(log.cost)) == (2, 720.0)
+    mine = house_owner.get("/material-requests/mine").json()
+    line = next(row for row in mine if row["id"] == pending)
+    assert (line["price"], line["quantity"], line["status"]) == (360, 2, "FULFILLED")
 
 
 def test_the_site_engineer_and_the_wired_back_site_records(

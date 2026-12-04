@@ -22,8 +22,9 @@ import { formatCalendarDate } from '../../../shared/utils/formatters.js'
 import {
   acceptLaborRequest, createLaborService, fetchSupplierLaborDailyRecords, laborErrorMessage, rejectLaborRequest, updateLaborService,
 } from '../labourApi.js'
-import { allocationSummary } from '../laborRequestRules.js'
+import { allocationSummary, hasDayTotals, labourDaysText } from '../laborRequestRules.js'
 import { CardAvatar, CardChip, CardGrid, CardStatus, ListCard, cardButtonClass } from '../../../shared/ui/ListCard.jsx'
+import { NameWorkersDialog } from './WorkerRegisterSection.jsx'
 
 // A calendar date (or the date part of a timestamp) in the selected language.
 export const formatLaborDate = (value) => (value ? formatCalendarDate(String(value).slice(0, 10), '—') : '—')
@@ -527,23 +528,31 @@ export function LaborDailyRecordsTable({ records }) {
         <thead className="bg-slate-50 text-[10px] font-extrabold uppercase tracking-wide text-graphite/50">
           <tr>
             <th className="px-3 py-2 text-start">{t('labor.field.date')}</th><th className="px-2 py-2 text-center">{t('labor.field.present')}</th><th className="px-2 py-2 text-center">{t('labor.field.absent')}</th>
-            <th className="px-2 py-2 text-center">{t('labor.field.halfDay')}</th><th className="px-2 py-2 text-center">{t('labor.field.otWorkers')}</th><th className="px-2 py-2 text-center">{t('labor.field.otHours')}</th>
+            <th className="px-2 py-2 text-center">{t('labor.field.halfDay')}</th><th className="px-2 py-2 text-center">{t('labor.field.labourDays')}</th><th className="px-2 py-2 text-center">{t('labor.field.otWorkers')}</th><th className="px-2 py-2 text-center">{t('labor.field.otHours')}</th>
             <th className="px-3 py-2 text-start">{t('labor.field.activity')}</th><th className="px-3 py-2 text-start">{t('labor.field.notes')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 font-semibold text-graphite/80">
-          {records.map((record) => (
-            <tr key={record.id}>
-              <td className="whitespace-nowrap px-3 py-2 font-extrabold text-graphite">{formatLaborDate(record.work_date)}</td>
-              <td className="px-2 py-2 text-center">{record.present_count}</td>
-              <td className="px-2 py-2 text-center">{record.absent_count}</td>
-              <td className="px-2 py-2 text-center">{record.half_day_count}</td>
-              <td className="px-2 py-2 text-center">{record.overtime_workers}</td>
-              <td className="px-2 py-2 text-center">{record.overtime_hours}</td>
+          {records.map((record) => {
+            // The backend's one calculation; a day with only a note has no totals (—).
+            const count = (value) => (hasDayTotals(record) ? value : '—')
+            return (
+            <tr key={record.id || record.work_date}>
+              <td className="whitespace-nowrap px-3 py-2 font-extrabold text-graphite">
+                {formatLaborDate(record.work_date)}
+                {record.counts_source && <span className="block text-[10px] font-bold text-graphite/60">{t(record.counts_source === 'WORKERS' ? 'labor.counts.sourceWorkers' : 'labor.counts.sourceCounts')}</span>}
+              </td>
+              <td className="px-2 py-2 text-center">{count(record.present_count)}</td>
+              <td className="px-2 py-2 text-center">{count(record.absent_count)}</td>
+              <td className="px-2 py-2 text-center">{count(record.half_day_count)}</td>
+              <td className="px-2 py-2 text-center font-extrabold">{count(labourDaysText(record))}</td>
+              <td className="px-2 py-2 text-center">{count(record.overtime_workers)}</td>
+              <td className="px-2 py-2 text-center">{count(record.overtime_hours)}</td>
               <td className="px-3 py-2">{record.activity || '—'}</td>
               <td className="px-3 py-2">{record.notes || '—'}</td>
             </tr>
-          ))}
+            )
+          })}
         </tbody>
       </table>
     </div>
@@ -576,6 +585,8 @@ export function LaborAssignmentsSection({ requests, services, refreshKey = 0 }) 
   const { t } = useLanguage()
   const [showHistory, setShowHistory] = useState(false)
   const [openId, setOpenId] = useState(null)
+  // The accepted request whose named workers are being chosen.
+  const [naming, setNaming] = useState(null)
   const active = requests.filter((request) => request.status === 'ACCEPTED')
   const history = requests.filter((request) => request.status === 'COMPLETED')
   const list = showHistory ? history : active
@@ -620,13 +631,20 @@ export function LaborAssignmentsSection({ requests, services, refreshKey = 0 }) 
               rows={requestFactRows(request, t, true)}
               chips={[tradeChip(request, t)]}
               secondary={(
-                <button
-                  type="button"
-                  onClick={() => setOpenId(openId === request.id ? null : request.id)}
-                  className={cardButtonClass('secondary')}
-                >
-                  <CalendarDays className="h-3.5 w-3.5" /> {openId === request.id ? t('labor.attendance.hide') : t('labor.attendance.view')}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(openId === request.id ? null : request.id)}
+                    className={cardButtonClass('secondary')}
+                  >
+                    <CalendarDays className="h-3.5 w-3.5" /> {openId === request.id ? t('labor.attendance.hide') : t('labor.attendance.view')}
+                  </button>
+                  {request.status === 'ACCEPTED' && (
+                    <button type="button" onClick={() => setNaming(request)} className={cardButtonClass('secondary')}>
+                      <Users className="h-3.5 w-3.5" /> {t('labor.worker.nameWorkers')}
+                    </button>
+                  )}
+                </>
               )}
             >
               <PartialAllocationNote request={request} showAllocated />
@@ -644,6 +662,7 @@ export function LaborAssignmentsSection({ requests, services, refreshKey = 0 }) 
           message={showHistory ? t('labor.assignments.emptyCompletedMessage') : t('labor.assignments.emptyActiveMessage')}
         />
       )}
+      {naming && <NameWorkersDialog request={naming} onClose={() => setNaming(null)} />}
     </section>
   )
 }

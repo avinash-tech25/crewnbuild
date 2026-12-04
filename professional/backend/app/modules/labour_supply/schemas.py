@@ -80,10 +80,13 @@ class LaborDecisionNote(BaseModel):
 
 
 class LaborDailyRecordPut(BaseModel):
-    present_count: int = Field(default=0, ge=0)
-    absent_count: int = Field(default=0, ge=0)
-    half_day_count: int = Field(default=0, ge=0)
-    overtime_workers: int = Field(default=0, ge=0)
-    overtime_hours: Decimal = Field(default=Decimal("0"), ge=0, max_digits=6, decimal_places=2)
+    """A count left out is 0 on a count-only request; on a worker-managed request the counts
+    come from the worker-wise attendance and only the activity and notes are saved."""
+
+    present_count: int | None = Field(default=None, ge=0)
+    absent_count: int | None = Field(default=None, ge=0)
+    half_day_count: int | None = Field(default=None, ge=0)
+    overtime_workers: int | None = Field(default=None, ge=0)
+    overtime_hours: Decimal | None = Field(default=None, ge=0, max_digits=6, decimal_places=2)
     activity: OptionalText = Field(default=None, max_length=255)
     notes: OptionalText = None

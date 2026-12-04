@@ -481,3 +481,87 @@ describe('several site photos and videos in one day', () => {
     expect(form.getAll('videos').map((file) => file.name)).toEqual(['walk.mp4'])
   })
 })
+
+// ---- Worker-wise attendance is the source of a worker-managed crew's counts ----
+
+const managedMasons = { ...masons, worker_managed: true, workers_named: 3 }
+const workerDay = { ...attendance, present_count: 2, absent_count: 0, half_day_count: 1, leave_count: 0, labour_days: 2.5,
+  workers_marked: 3, workers_on_day: 3, overtime_workers: 0, overtime_hours: 0, counts_source: 'WORKERS' }  // fmt: skip
+const managedRoutes = (record) => ({
+  ...resourceRoutes,
+  [`GET /projects/${PROJECT_ID}/labor-requests`]: { data: [managedMasons] },
+  [`GET /labor-requests/${LABOUR_REQUEST}/daily-records`]: { data: record ? [record] : [] },
+  [`GET /labor-requests/${LABOUR_REQUEST}/workers`]: { data: [] },
+  [`GET /labor-requests/${LABOUR_REQUEST}/worker-attendance`]: { data: [] },
+  [`GET /labor-requests/${LABOUR_REQUEST}/disputes`]: { data: [] },
+  [`PUT /labor-requests/${LABOUR_REQUEST}/daily-records/${DAY}`]: { data: record },
+})
+const bodyOf = (request) => (typeof request.data === 'string' ? JSON.parse(request.data) : request.data)
+async function labourCard() {
+  showTab('Labour')
+  const labour = sectionOf('Labour')
+  await within(labour).findByText('Lakshmi Labour Contractors', {}, FIND)
+  return within(labour).getByText('Lakshmi Labour Contractors').closest('.rounded-lg')
+}
+
+describe('a crew whose workers are named: counts come from the worker-wise attendance', () => {
+  it('shows the calculated counts read-only, with labour days and workers marked, and saves only the notes', async () => {
+    const user = userEvent.setup()
+    const { server } = openDay(resourceDay(), { routes: managedRoutes(workerDay) })
+    await workTitle()
+    const card = await labourCard()
+    await waitFor(() => expect(within(card).getByText('2.5 labour days')).toBeTruthy())
+    expect(within(card).getByText('3 of 10 present')).toBeTruthy() // the headcount stays separate
+    expect(within(card).getByText(/3 of 3 workers marked/)).toBeTruthy()
+    const presentField = within(card).getByRole('spinbutton', { name: 'Present' })
+    expect([presentField.value, presentField.disabled]).toEqual(['2', true])
+    expect(within(card).getByRole('spinbutton', { name: 'Half Day' }).disabled).toBe(true)
+
+    const performed = within(card).getByRole('textbox', { name: 'Work performed' })
+    await user.clear(performed)
+    await user.type(performed, 'Columns, grid B')
+    await user.click(within(card).getByRole('button', { name: 'Update Attendance' }))
+    await waitFor(() => expect(server.calls(`PUT /labor-requests/${LABOUR_REQUEST}/daily-records/${DAY}`)).toHaveLength(1))
+    const sent = bodyOf(server.calls(`PUT /labor-requests/${LABOUR_REQUEST}/daily-records/${DAY}`)[0])
+    expect(sent).toEqual({ activity: 'Columns, grid B', notes: null }) // no counts
+  })
+
+  it('shows no totals, not zeros, for a day with only a note', async () => {
+    openDay(resourceDay(), { routes: managedRoutes({ ...workerDay, present_count: 0, half_day_count: 0, labour_days: 0,
+      workers_marked: 0, counts_source: null, notes: 'Crew arriving at noon' }) })  // fmt: skip
+    await workTitle()
+    const card = await labourCard()
+    await waitFor(() => expect(within(card).getByText('not recorded yet')).toBeTruthy())
+    expect(within(card).queryByText(/labour days/)).toBeNull()
+    expect(within(card).getByRole('spinbutton', { name: 'Present' }).value).toBe('')
+  })
+
+  it('keeps a day recorded as counts before the workers were named as it was, and says so', async () => {
+    openDay(resourceDay(), { routes: managedRoutes({ ...attendance, leave_count: null, labour_days: 8.5, workers_marked: 10,
+      workers_on_day: null, counts_source: 'COUNTS' }) })  // fmt: skip
+    await workTitle()
+    const card = await labourCard()
+    await waitFor(() => expect(within(card).getByText('8.5 labour days')).toBeTruthy())
+    expect(within(card).getByText(/Recorded as counts before workers were named/)).toBeTruthy()
+    expect(within(card).getByRole('spinbutton', { name: 'Present' }).value).toBe('8')
+  })
+
+  it('a back-filled day: the worker-wise totals decide it and the older count record is shown apart', async () => {
+    openDay(resourceDay(), { routes: managedRoutes({ ...workerDay, count_history: { present_count: 8, absent_count: 1,
+      half_day_count: 1, overtime_workers: 2, overtime_hours: 3, labour_days: 8.5 } }) })  // fmt: skip
+    await workTitle()
+    const card = await labourCard()
+    await waitFor(() => expect(within(card).getByText('2.5 labour days')).toBeTruthy())
+    expect(within(card).getByRole('spinbutton', { name: 'Present' }).value).toBe('2')
+    expect(within(card).getByText(/A count record made before the worker-wise attendance is kept: 8 present, 1 half day, 1 absent \(8\.5 labour days\)/)).toBeTruthy()
+  })
+
+  it('a crew with no named worker keeps the editable count form', async () => {
+    openDay(resourceDay(), { routes: resourceRoutes })
+    await workTitle()
+    const card = await labourCard()
+    await waitFor(() => expect(within(card).getByRole('spinbutton', { name: 'Present' }).value).toBe('8'))
+    expect(within(card).getByRole('spinbutton', { name: 'Present' }).disabled).toBe(false)
+    expect(within(card).queryByText(/worker-wise attendance/)).toBeNull()
+  })
+})

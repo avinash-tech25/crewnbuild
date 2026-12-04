@@ -1,6 +1,8 @@
-"""A Material Supplier's own listings: add from the Master Catalog (or the old free-form
-way), price, stock, discount, bulk tiers, delete (ported from the old
-supplier_product_service.py; same rules and answers).
+"""A Material Supplier's own listings: add from the Master Catalog, price, stock, discount,
+bulk tiers, delete (ported from the old supplier_product_service.py; same rules and
+answers). The old free-form add is retired (router.py answers 410): a listing without a
+catalog product appeared in no list. Listings made that way before stay, for the orders
+that name them.
 
 A supplier only ever reaches its own listings: every lookup is by listing id AND the
 signed-in supplier, so another supplier's listing is "Product not found" (404).
@@ -20,7 +22,6 @@ from app.modules.marketplace.listings import (
     CANONICAL_LISTING_FIELDS,
     canonical_snapshot,
     catalog_listings,
-    listing_columns,
     replace_tiers,
     supplier_listing_response,
     supplier_product_stock_state,
@@ -30,7 +31,6 @@ from app.modules.marketplace.models import PurchaseOrderItem, SupplierProduct
 from app.modules.marketplace.schemas import (
     SupplierBulkPricingUpdate,
     SupplierCatalogListingCreate,
-    SupplierProductCreate,
     SupplierProductPriceUpdate,
     SupplierProductUpdate,
 )
@@ -79,26 +79,6 @@ class SupplierProductService:
         return [supplier_listing_response(product) for product in self.database.scalars(statement).all()]
 
     # ---- writes ----
-
-    def save_supplier_product(self, payload: SupplierProductCreate, user: User) -> dict[str, Any]:
-        ensure_material_supplier(user)
-        values = payload.model_dump()
-        values["name"] = values["name"].strip()
-        values["category"] = values["category"].strip()
-        values["unit"] = values["unit"].strip()
-        values["brand"] = (values.get("brand") or "").strip() or None
-        values["size"] = (values.get("size") or "").strip() or None
-        if not values["name"] or not values["category"] or not values["unit"]:
-            raise HTTPException(status_code=400, detail="Name, material category, and unit are required")
-        if values["price"] < 0 or values["quantity"] < 0 or values["low_stock_threshold"] < 0:
-            raise HTTPException(status_code=400, detail="Price, stock, and low-stock threshold cannot be negative")
-        values["stock_alert_state"] = supplier_product_stock_state(values["quantity"], values["low_stock_threshold"])
-        product = SupplierProduct(supplier_id=user.id, **values)
-        self.database.add(product)
-        self.database.commit()
-        self.database.refresh(product)
-        # The row itself, as the old endpoint returned it.
-        return listing_columns(product)
 
     def add_supplier_product_from_catalog(self, payload: SupplierCatalogListingCreate, user: User) -> dict[str, Any]:
         ensure_material_supplier(user)

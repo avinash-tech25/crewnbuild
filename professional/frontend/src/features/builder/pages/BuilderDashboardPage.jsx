@@ -6,6 +6,7 @@ import { LifeBuoy, Settings, UserRound } from 'lucide-react'
 import BuilderPortfolioSection from '../../billing/subscription/BuilderPortfolioSection.jsx'
 import ProductCatalogPage from '../../shop/components/ProductCatalogPage.jsx'
 import { ContractorTopSection } from '../components/BuilderTopSection.jsx'
+import BuilderGuidanceTicker from '../components/BuilderGuidanceTicker.jsx'
 import LocationLeadsPrompt, { LocationLeadsButton, useLocationLeadsPrompt } from '../../../shared/ui/LocationLeadsPrompt.jsx'
 
 /**
@@ -1317,6 +1318,7 @@ export default function ContractorDashboard() {
 
         {/* The same request board the Dashboard used to carry, now reached
             from its own navigation item. Same component, same props. */}
+        {activeId === 'requestsBoard' && <BuilderGuidanceTicker message={t('builder.guidance.requests')} />}
         {activeId === 'requestsBoard' && (
           <ContractorRequestsSection
             requestMessage={requestMessage}
@@ -1359,6 +1361,7 @@ export default function ContractorDashboard() {
           />
         )}
 
+        {activeId === 'engineers' && <BuilderGuidanceTicker message={t('builder.guidance.myPartners')} />}
         {activeId === 'engineers' && (
           <MySiteEngineersSection
             teamData={teamData}
@@ -1396,6 +1399,7 @@ export default function ContractorDashboard() {
 
 
 
+        {activeId === 'findClients' && <BuilderGuidanceTicker message={t('builder.guidance.findClients')} />}
         {activeId === 'findClients' && (
           <ContractorFindClientsSection
             clientRequestState={clientRequestState}
@@ -1420,6 +1424,7 @@ export default function ContractorDashboard() {
           />
         )}
 
+        {activeId === 'buySell' && <BuilderGuidanceTicker message={t('builder.guidance.buySell')} />}
         {activeId === 'buySell' && (
           <PropertyBuySellHub
             activeTab={buySellTab}

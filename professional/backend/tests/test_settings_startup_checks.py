@@ -92,6 +92,45 @@ def test_test_otp_login_needs_six_digit_codes() -> None:
         check_settings(production_settings(environment="staging", test_otp_login_enabled=True))
 
 
+REQUIRED_TEST_CODES = {
+    "test_owner_otp_code": "123456",
+    "test_builder_otp_code": "234567",
+    "test_admin_otp_code": "345678",
+    "test_supplier_otp_code": "456789",
+    "test_site_engineer_otp_code": "567890",
+}
+
+
+def test_the_equipment_and_labour_supplier_codes_are_optional() -> None:
+    # Blank (left off) or six digits are both accepted.
+    check_settings(production_settings(environment="staging", test_otp_login_enabled=True, **REQUIRED_TEST_CODES))
+    check_settings(
+        production_settings(
+            environment="staging",
+            test_otp_login_enabled=True,
+            test_equipment_supplier_otp_code="678901",
+            test_labour_supplier_otp_code="789012",
+            **REQUIRED_TEST_CODES,
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("setting", "name"),
+    [
+        ("test_equipment_supplier_otp_code", "TEST_EQUIPMENT_SUPPLIER_OTP_CODE"),
+        ("test_labour_supplier_otp_code", "TEST_LABOUR_SUPPLIER_OTP_CODE"),
+    ],
+)
+def test_an_optional_supplier_code_once_set_must_be_six_digits(setting: str, name: str) -> None:
+    with pytest.raises(InsecureConfigurationError, match=name):
+        check_settings(
+            production_settings(
+                environment="staging", test_otp_login_enabled=True, **{setting: "12345"}, **REQUIRED_TEST_CODES
+            )
+        )
+
+
 def test_short_jwt_secret_is_refused() -> None:
     with pytest.raises(InsecureConfigurationError, match="too short"):
         check_settings(production_settings(jwt_secret_key="x" * 63))

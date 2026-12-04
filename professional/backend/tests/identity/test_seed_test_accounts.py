@@ -13,7 +13,11 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.modules.accounts.models import CATEGORY_SITE_ENGINEER
 from app.modules.accounts.profile_completion import profile_complete
-from app.modules.accounts.service import MATERIAL_SUPPLIER_CATEGORY
+from app.modules.accounts.service import (
+    EQUIPMENT_SUPPLIER_CATEGORY,
+    LABOR_SUPPLIER_CATEGORY,
+    MATERIAL_SUPPLIER_CATEGORY,
+)
 from app.modules.identity.models import ROLE_OWNER, User
 from app.seeds.seed_test_accounts import (
     CONFLICT,
@@ -22,6 +26,7 @@ from app.seeds.seed_test_accounts import (
     DEMO_EMAILS,
     DEMO_LOCATION,
     DEMO_PINCODE,
+    DEMO_SUPPLIER_EMAILS,
     NOT_LINKED,
     READY,
     SeedRefusedError,
@@ -39,7 +44,14 @@ CODES = {
     "test_supplier_otp_code": "975310",
     "test_site_engineer_otp_code": "864200",
 }
-SEEDED = {"9000000001": "OWNER", "9000000002": "BUILDER", "9000000004": "SUPPLIER", "9000000005": "ENGINEER"}
+SEEDED = {
+    "9000000001": "OWNER",
+    "9000000002": "BUILDER",
+    "9000000004": "SUPPLIER",
+    "9000000005": "ENGINEER",
+    "9000000006": "SUPPLIER",
+    "9000000007": "SUPPLIER",
+}
 REMOTE_URL = "postgresql+psycopg://crewnbuild_professional:change-me@db.staging.example.net:5432/crewnbuild"
 
 
@@ -68,7 +80,7 @@ def test_refused_while_the_test_sign_in_is_off(database: Session) -> None:
         provision(database, make_settings())
 
 
-def test_creates_the_four_accounts_once(database: Session) -> None:
+def test_creates_the_six_accounts_once(database: Session) -> None:
     first = provision(database, seed_settings())
     assert {phone: first[phone][0] for phone in SEEDED} == dict.fromkeys(SEEDED, CREATED)
     assert first["9000000003"][0] == NOT_LINKED
@@ -76,17 +88,27 @@ def test_creates_the_four_accounts_once(database: Session) -> None:
 
     second = provision(database, seed_settings())
     assert {phone: second[phone][0] for phone in SEEDED} == dict.fromkeys(SEEDED, READY)
-    assert len(list(database.scalars(select(User)))) == 4
+    assert len(list(database.scalars(select(User)))) == len(SEEDED)
 
 
 def test_new_accounts_open_their_dashboards(database: Session) -> None:
     provision(database, seed_settings())
     for user in database.scalars(select(User)):
         assert profile_complete(user), user.role
-        assert user.email == DEMO_EMAILS[user.role] and user.email_verified_at is not None
+        assert (
+            user.email == DEMO_SUPPLIER_EMAILS.get(user.phone, DEMO_EMAILS[user.role])
+            and user.email_verified_at is not None
+        )
         assert (user.pincode, user.address, user.location) == (DEMO_PINCODE, DEMO_ADDRESS, DEMO_LOCATION)
-    supplier = database.scalars(select(User).where(User.phone == "9000000004")).one()
-    assert supplier.supplier_profile.supplier_category == MATERIAL_SUPPLIER_CATEGORY
+    categories = {
+        user.phone: (user.name, user.supplier_profile.supplier_category, user.supplier_profile.categories)
+        for user in database.scalars(select(User).where(User.role == "SUPPLIER"))
+    }
+    assert categories == {
+        "9000000004": ("Avinash", MATERIAL_SUPPLIER_CATEGORY, "Cement"),
+        "9000000006": ("Devipriya", EQUIPMENT_SUPPLIER_CATEGORY, "Concrete Mixer"),
+        "9000000007": ("Srikanth", LABOR_SUPPLIER_CATEGORY, "Mason"),
+    }
     engineer = database.scalars(select(User).where(User.phone == "9000000005")).one()
     assert engineer.engineer_profile.category == CATEGORY_SITE_ENGINEER
 

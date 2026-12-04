@@ -1,4 +1,4 @@
-import { Building2, ClipboardList, Construction, HardHat, LayoutGrid, Package, ShoppingBag, Truck, UserSearch, Wrench } from 'lucide-react'
+import { Building2, CalendarCheck, ClipboardList, Construction, HardHat, LayoutGrid, Package, ShoppingBag, Truck, UserSearch, Users, Wrench } from 'lucide-react'
 
 // `labelKey` is the only label: the dashboard resolves it through `t` before
 // rendering, so an English `label` beside it was dead copy that could only ever
@@ -25,6 +25,9 @@ export const laborNav = [
   ...baseNav.filter((item) => ['requests', 'myProjects', 'findClients', 'incomingRequests'].includes(item.id)),
   { id: 'laborServices', labelKey: 'labor.services.title', icon: Wrench, bareIcon: true },
   { id: 'laborAssignments', labelKey: 'labor.nav.assignments', icon: HardHat, bareIcon: true },
+  // The Worker Register and the (read-only) worker-wise attendance.
+  { id: 'laborWorkers', labelKey: 'labor.nav.workers', icon: Users, bareIcon: true },
+  { id: 'laborAttendance', labelKey: 'labor.nav.attendance', icon: CalendarCheck, bareIcon: true },
 ]
 
 // An Equipment Supplier's navigation (supplier_category "Equipment Supplier"),

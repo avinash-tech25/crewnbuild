@@ -9,8 +9,10 @@ import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { formatMoney } from '../../../shared/utils/countryConfig.js'
 import { formatDate } from '../../../shared/utils/formatters.js'
 import { laborErrorMessage, saveLaborDailyRecord } from '../../labour/labourApi.js'
+import { WorkerAttendanceSheet } from '../../labour/components/WorkerAttendanceSheet.jsx'
 import { equipmentErrorMessage, ratePer, saveEquipmentUsage } from '../../equipment/equipmentApi.js'
 import { attendanceProblem, recordForDate, rentalChargeForDate, splitPayments } from '../siteResources.js'
+import { hasDayTotals, labourDaysText } from '../../labour/laborRequestRules.js'
 
 const formatQty = (value) => { const number = Number(value || 0); return Number.isInteger(number) ? String(number) : String(Number(number.toFixed(3))) }
 const EMPTY_ATTENDANCE = { present_count: 0, absent_count: 0, half_day_count: 0, overtime_workers: 0, overtime_hours: 0, activity: '', notes: '' }
@@ -66,22 +68,27 @@ function CardFooter({ editable, dirty, saving, onSave, label, notice }) {
 function LabourCard({ request, date, records, editable, onSaved, onDirtyChange, resetSignal, engineerView = false }) {
   const { t, td } = useLanguage()
   const saved = recordForDate(records, date)
+  // Once a worker is named, the counts are the backend's calculation from the
+  // worker-wise attendance below: read-only here; activity and notes stay editable.
+  const managed = Boolean(request.worker_managed)
+  const totals = hasDayTotals(saved)
   const [form, setForm] = useState(() => attendanceFrom(saved))
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState(null)
   const baseline = attendanceFrom(saved)
   // Reload when the date, the saved record or a discard changes it.
   useEffect(() => { setForm(attendanceFrom(saved)); setNotice(null) }, [date, saved?.id, saved?.updated_at, resetSignal])
-  const dirty = editable && !sameForm(normalize(form), normalize(baseline))
+  const comparable = (values) => (managed ? notesOnly(normalize(values)) : normalize(values))
+  const dirty = editable && !sameForm(comparable(form), comparable(baseline))
   useEffect(() => { onDirtyChange(`labour:${request.id}`, dirty); return () => onDirtyChange(`labour:${request.id}`, false) }, [dirty])
   const set = (field) => (event) => { setForm((current) => ({ ...current, [field]: event.target.value })); setNotice(null) }
   const allocated = Number(request.workers_allocated || 0)
   const save = async () => {
-    const problem = attendanceProblem(form, allocated)
+    const problem = managed ? null : attendanceProblem(form, allocated)
     if (problem) { setNotice({ tone: 'error', text: t(problem.key, problem.values) }); return }
     setSaving(true)
     try {
-      const payload = normalize(form)
+      const payload = comparable(form)
       await saveLaborDailyRecord(request.id, date, { ...payload, activity: payload.activity || null, notes: payload.notes || null })
       await onSaved(request.id)
       setNotice({ tone: 'ok', text: t('labor.msg.attendanceSaved', { date: formatDate(date, date) }) })
@@ -89,14 +96,15 @@ function LabourCard({ request, date, records, editable, onSaved, onDirtyChange, 
       setNotice({ tone: 'error', text: laborErrorMessage(error, t('labor.error.attendanceSave')) })
     } finally { setSaving(false) }
   }
-  const field = (key, label, step = '1') => <label className="grid gap-1 text-[11px] font-bold text-slate-600">{label}<input type="number" min="0" step={step} inputMode={step === '1' ? 'numeric' : 'decimal'} value={form[key]} onChange={set(key)} onFocus={(event) => event.target.select()} disabled={!editable} className={NUMBER_CLASS} /></label>
+  // A worker-managed day with nothing marked shows no totals (blank), not zeros.
+  const field = (key, label, step = '1') => <label className="grid gap-1 text-[11px] font-bold text-slate-600">{label}<input type="number" min="0" step={step} inputMode={step === '1' ? 'numeric' : 'decimal'} value={managed && !totals ? '' : form[key]} onChange={set(key)} onFocus={(event) => event.target.select()} disabled={!editable || managed} className={NUMBER_CLASS} /></label>
   return <CardShell
     // The engineer's calendar leads with the trade; everyone else reads the card as before.
     title={engineerView
       ? <span className="flex min-w-0 flex-wrap items-center gap-2"><TradeBadge>{td(request.trade)}</TradeBadge><span className="min-w-0 truncate">{td(request.supplier_name || '')}</span></span>
       : `${td(request.supplier_name || '')} · ${td(request.trade)}`}
     subtitle={`${t('labor.field.allocatedWorkers')}: ${allocated} · ${periodText(request, t)}`}
-    aside={<>{request.status === 'COMPLETED' && <Tag>{t('labor.status.COMPLETED')}</Tag>}{engineerView && saved && <Tag tone="ok">{t('se.res.presentOf', { present: presentOn(saved), allocated })}</Tag>}{saved ? <Tag tone="ok">{t('se.res.recorded')}</Tag> : <Tag>{t('labor.attendance.notRecorded')}</Tag>}{dirty && <Tag tone="entered">{t('se.res.unsavedCard')}</Tag>}</>}
+    aside={<>{request.status === 'COMPLETED' && <Tag>{t('labor.status.COMPLETED')}</Tag>}{engineerView && totals && <Tag tone="ok">{t('se.res.presentOf', { present: presentOn(saved), allocated })}</Tag>}{totals && <Tag tone="calc">{t('labor.counts.labourDays', { days: labourDaysText(saved) })}</Tag>}{totals ? <Tag tone="ok">{t('se.res.recorded')}</Tag> : <Tag>{t('labor.attendance.notRecorded')}</Tag>}{dirty && <Tag tone="entered">{t('se.res.unsavedCard')}</Tag>}</>}
   >
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
       {field('present_count', t('labor.field.present'))}
@@ -105,6 +113,11 @@ function LabourCard({ request, date, records, editable, onSaved, onDirtyChange, 
       {field('overtime_workers', t('labor.field.otWorkers'))}
       {field('overtime_hours', t('labor.field.otHours'), '0.5')}
     </div>
+    {managed && <p className="mt-1.5 text-[11px] font-semibold text-slate-600">
+      {saved?.counts_source === 'WORKERS' && saved.workers_on_day != null && <span className="font-extrabold text-slate-800">{t('labor.counts.marked', { marked: saved.workers_marked, total: saved.workers_on_day })} · </span>}
+      {t(saved?.counts_source === 'COUNTS' ? 'labor.counts.history' : 'labor.counts.fromWorkers')}
+      {saved?.count_history && <span className="block">{t('labor.counts.historyKept', { present: saved.count_history.present_count, halfDay: saved.count_history.half_day_count, absent: saved.count_history.absent_count, days: labourDaysText(saved.count_history) })}</span>}
+    </p>}
     <div className="mt-2 grid gap-2 sm:grid-cols-2">
       <label className="grid gap-1 text-[11px] font-bold text-slate-600">{engineerView ? t('se.res.workPerformed') : t('labor.field.activity')}<input value={form.activity} maxLength={255} onChange={set('activity')} disabled={!editable} placeholder={editable ? t('labor.field.activityPh') : ''} className={TEXT_CLASS} /></label>
       <label className="grid gap-1 text-[11px] font-bold text-slate-600">{t('labor.field.notes')}<input value={form.notes} onChange={set('notes')} disabled={!editable} className={TEXT_CLASS} /></label>
@@ -113,9 +126,12 @@ function LabourCard({ request, date, records, editable, onSaved, onDirtyChange, 
         rather than a guessed one. */}
     <p className="mt-2 text-[11px] font-semibold text-slate-500">{t('se.res.noRate')}</p>
     <CardFooter editable={editable} dirty={dirty} saving={saving} onSave={save} label={saved ? t('labor.attendance.update') : t('labor.attendance.save')} notice={notice} />
+    {/* Worker by worker, for the workers the supplier named; saving it refreshes the counts above. */}
+    {engineerView && <WorkerAttendanceSheet request={request} date={date} editable={editable} onSaved={() => onSaved(request.id)} />}
   </CardShell>
 }
 
+const notesOnly = ({ activity, notes }) => ({ activity, notes })
 const normalize = (form) => ({
   present_count: Number(form.present_count || 0), absent_count: Number(form.absent_count || 0), half_day_count: Number(form.half_day_count || 0),
   overtime_workers: Number(form.overtime_workers || 0), overtime_hours: Number(form.overtime_hours || 0),

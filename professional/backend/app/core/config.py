@@ -135,6 +135,10 @@ class Settings(BaseSettings):
     test_admin_otp_code: SecretStr = Field(default=SecretStr(""), repr=False)
     test_supplier_otp_code: SecretStr = Field(default=SecretStr(""), repr=False)
     test_site_engineer_otp_code: SecretStr = Field(default=SecretStr(""), repr=False)
+    # Optional: the Equipment and Labour Supplier test numbers. Blank leaves that number
+    # an ordinary one; when set it must be 6 digits like the five above.
+    test_equipment_supplier_otp_code: SecretStr = Field(default=SecretStr(""), repr=False)
+    test_labour_supplier_otp_code: SecretStr = Field(default=SecretStr(""), repr=False)
     # Development only: the separate /account-recovery page.
     dev_account_recovery_enabled: bool = False
 
@@ -448,6 +452,14 @@ def validate_test_otp_codes(configured: Settings) -> None:
             raise InsecureConfigurationError(
                 f"TEST_OTP_LOGIN_ENABLED=true requires {name} to be {OTP_CODE_LENGTH} digits."
             )
+    # The optional ones: blank switches that test number off; anything else must be 6 digits.
+    for name, secret in (
+        ("TEST_EQUIPMENT_SUPPLIER_OTP_CODE", configured.test_equipment_supplier_otp_code),
+        ("TEST_LABOUR_SUPPLIER_OTP_CODE", configured.test_labour_supplier_otp_code),
+    ):
+        code = secret.get_secret_value().strip()
+        if code and (len(code) != OTP_CODE_LENGTH or not code.isdigit()):
+            raise InsecureConfigurationError(f"{name} must be {OTP_CODE_LENGTH} digits, or blank to leave it off.")
 
 
 def load_partner_handoff_private_key(pem: str) -> object:

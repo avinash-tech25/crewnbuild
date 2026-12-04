@@ -18,7 +18,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.identity.models import ROLE_ENGINEER, ROLE_OWNER, ROLE_SUPPLIER, User
-from app.modules.marketplace.listings import tiers_for, unit_price_for
+from app.modules.marketplace.listings import ensure_catalog_listing, tiers_for, unit_price_for
 from app.modules.marketplace.models import CartItem, SupplierProduct
 from app.modules.projects.access import engineer_has_project_access
 from app.modules.projects.models import Project, ProjectRequest, ProjectSupplier
@@ -160,6 +160,8 @@ class CartService:
         ).first()
         if not product:
             raise HTTPException(status_code=404, detail="Product not found")
+        # Only a listing of an active Master Catalog product enters a cart (added or changed).
+        ensure_catalog_listing(self.database, product)
         return product
 
     def add_item(self, user: User, project_id: uuid.UUID, product_id: uuid.UUID, quantity: float) -> CartItem:

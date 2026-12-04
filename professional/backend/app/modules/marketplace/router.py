@@ -13,7 +13,7 @@ order; paths and answers unchanged, ids are UUIDs).
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import current_user
@@ -30,7 +30,6 @@ from app.modules.marketplace.schemas import (
     MaterialRequestDecision,
     SupplierBulkPricingUpdate,
     SupplierCatalogListingCreate,
-    SupplierProductCreate,
     SupplierProductPriceUpdate,
     SupplierProductUpdate,
 )
@@ -152,12 +151,17 @@ def fetch_supplier_products(
 
 
 @router.post("/supplier-products", tags=["Products"])
-def save_supplier_product(
-    payload: SupplierProductCreate,
-    user: User = Depends(current_user),
-    service: SupplierProductService = Depends(get_supplier_product_service),
-):
-    return service.save_supplier_product(payload=payload, user=user)
+def save_supplier_product_retired(user: User = Depends(current_user)) -> None:
+    """Retired: a listing is added from the Master Catalog (POST
+    /supplier-products/from-catalog). A free-form listing had no catalog product, so no
+    list ever showed it. Nothing changes here."""
+    raise HTTPException(
+        status_code=410,
+        detail={
+            "code": "CATALOG_PRODUCT_REQUIRED",
+            "message": "Add products from the Master Catalog.",
+        },
+    )
 
 
 @router.post("/supplier-products/from-catalog", tags=["Products"])
