@@ -29,15 +29,18 @@ from app.modules.catalog.models import (
 from app.modules.identity.models import ROLE_SUPPLIER
 from app.seeds.seed_master_catalog import run
 
+# The whole catalog, one file: master_catalog_seed.sql (Cement, Steel, Aggregates,
+# Bricks, Pipes).
 SEEDED = {
-    CatalogUnit: 6,
-    CatalogBrand: 21,
-    CatalogCategory: 2,
-    CatalogSubcategory: 24,
-    CatalogProduct: 76,
-    CatalogProductVariant: 398,
+    CatalogUnit: 7,
+    CatalogBrand: 38,
+    CatalogCategory: 5,
+    CatalogSubcategory: 45,
+    CatalogProduct: 134,
+    CatalogProductVariant: 568,
     CatalogProductMedia: 0,
 }
+CATEGORIES = ["Steel", "Cement", "Aggregates", "Bricks", "Pipes"]
 
 
 @pytest.fixture
@@ -54,13 +57,26 @@ def count(database: Session, model: Any) -> int:
     return database.scalar(select(func.count()).select_from(model)) or 0
 
 
-def test_the_seed_loads_the_old_catalog_once(seeded: list[str], database: Session) -> None:
-    assert seeded[-1] == "Done: 527 row(s) added, 0 already existed (left unchanged)."
+def test_the_seed_loads_the_five_category_catalog_once(seeded: list[str], database: Session) -> None:
+    assert seeded[-1] == "Done: 797 row(s) added, 0 already existed (left unchanged)."
     assert {model: count(database, model) for model in SEEDED} == SEEDED
+    names = database.scalars(select(CatalogCategory.name).order_by(CatalogCategory.sort_order)).all()
+    assert sorted(names) == sorted(CATEGORIES)  # only these five: no Fevicol, no Tiles
     again = run(engine)
-    assert again[-1] == "Done: 0 row(s) added, 129 already existed (left unchanged)."
+    assert again[-1] == "Done: 0 row(s) added, 229 already existed (left unchanged)."
     assert {model: count(database, model) for model in SEEDED} == SEEDED
     assert any(message.startswith("CHECK 10-12 ok") for message in again)
+    # Every subcategory has a category and a product; no product slug is listed twice.
+    orphans = database.scalar(
+        select(func.count(CatalogSubcategory.id)).where(
+            ~CatalogSubcategory.id.in_(select(CatalogProduct.subcategory_id))
+        )
+    )
+    assert orphans == 0
+    duplicates = database.execute(
+        select(CatalogProduct.slug).group_by(CatalogProduct.slug).having(func.count() > 1)
+    ).all()
+    assert duplicates == []
 
 
 def test_the_seed_keeps_admin_edits(seeded: list[str], database: Session) -> None:
@@ -103,7 +119,7 @@ def test_the_reader_cascade(seeded: list[str], client: TestClient, database: Ses
     create_user(database)
     reader, _ = signed_in(client, "asha@example.in")
     categories = reader.get("/api/v1/catalog/categories").json()
-    assert [row["slug"] for row in categories] == ["steel", "cement"]  # by the seed's sort_order
+    assert [row["slug"] for row in categories] == ["steel", "cement", "aggregates", "bricks", "pipes"]  # by sort_order
     cement = categories[1]["id"]
     subcategories = reader.get("/api/v1/catalog/subcategories", params={"category_id": cement}).json()
     assert len(subcategories) == 4
@@ -111,7 +127,7 @@ def test_the_reader_cascade(seeded: list[str], client: TestClient, database: Ses
     assert {row["slug"] for row in brands} >= {"ultratech", "acc"}
     assert "tata-tiscon" not in {row["slug"] for row in brands}
     units = reader.get("/api/v1/catalog/units").json()
-    assert {row["code"] for row in units} == {"Bag", "Kg", "Tonne", "Piece", "Sheet", "SqFt"}
+    assert {row["code"] for row in units} == {"Bag", "Kg", "Tonne", "Piece", "Sheet", "SqFt", "Metre"}
     listed = reader.get("/api/v1/catalog/products", params={"category_id": cement, "limit": 5}).json()
     assert len(listed) == 5 and all(row["category_name"] == "Cement" for row in listed)
     assert reader.get("/api/v1/catalog/products", params={"limit": -1}).status_code == 422  # crash fixed
@@ -233,14 +249,15 @@ def test_admin_lists_include_inactive_rows(seeded: list[str], client: TestClient
     category = database.scalars(select(CatalogCategory).where(CatalogCategory.slug == "steel")).one()
     off = admin.patch(f"/api/v1/admin/catalog/categories/{category.id}", json={"is_active": False}, headers=headers)
     assert off.json()["is_active"] is False
-    assert len(admin.get("/api/v1/admin/catalog/categories").json()) == 2
-    assert len(admin.get("/api/v1/admin/catalog/brands").json()) == 21
-    assert len(admin.get("/api/v1/admin/catalog/units").json()) == 6
-    assert len(admin.get("/api/v1/admin/catalog/products", params={"limit": 500}).json()) == 76
+    assert len(admin.get("/api/v1/admin/catalog/categories").json()) == 5
+    assert len(admin.get("/api/v1/admin/catalog/brands").json()) == 38
+    assert len(admin.get("/api/v1/admin/catalog/units").json()) == 7
+    assert len(admin.get("/api/v1/admin/catalog/products", params={"limit": 500}).json()) == 134
     assert len(admin.get("/api/v1/admin/catalog/subcategories", params={"category_id": str(category.id)}).json()) == 20
     create_user(database)
     reader, _ = signed_in(client, "asha@example.in")
-    assert [row["slug"] for row in reader.get("/api/v1/catalog/categories").json()] == ["cement"]
+    shown = [row["slug"] for row in reader.get("/api/v1/catalog/categories").json()]
+    assert shown == ["cement", "aggregates", "bricks", "pipes"]  # Steel is switched off
 
 
 def test_a_category_without_a_country_is_out_of_a_location_admins_reach(client: TestClient, database: Session) -> None:

@@ -6,6 +6,21 @@
 // Mirrors the backend's MAX_WORKERS (app/schemas/labor.py).
 export const MAX_WORKERS = 10000
 
+/**
+ * Whether a daily record holds totals. The backend calculates them (worker-wise days,
+ * or a day recorded as counts); `counts_source: null` is a day with at most a note,
+ * which shows as not recorded rather than as zeros.
+ */
+export function hasDayTotals(record) {
+  return Boolean(record) && record.counts_source !== null
+}
+
+/** Effective labour days as the backend calculated them (PRESENT 1, HALF_DAY 0.5). */
+export function labourDaysText(record) {
+  const days = Number(record?.labour_days)
+  return Number.isFinite(days) ? String(days) : '—'
+}
+
 /** Free workers of one trade as the API reported them; never negative, never NaN. */
 export function availableCount(service) {
   const value = Number(service?.available_workers)

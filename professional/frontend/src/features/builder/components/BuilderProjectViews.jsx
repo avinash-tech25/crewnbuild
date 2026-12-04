@@ -25,6 +25,8 @@ import { properPlace } from '../../../shared/utils/displayName.js'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { supplierTypeOptions } from '../../onboarding/profileConstants.js'
 import { optionLabel, SUPPLIER_TYPE_KEYS } from '../../../i18n/optionKeys.js'
+import { OvertimeApprovals } from '../../labour/components/OvertimeApprovals.jsx'
+import { ProjectLabourDisputes } from '../../labour/components/ProjectLabourDisputes.jsx'
 
 // The builder's projects as cards, in the House Owner Projects layout: the same
 // ListCard, avatar, grid and row heights, at the House Owner's compact card size. The
@@ -475,6 +477,9 @@ export function ContractorProjectDetail({
             </div>
           )}
 
+          {/* Labour overtime and attendance disputes waiting for this project's builder. */}
+          {activeTab === 'activity' && <OvertimeApprovals projectId={project.id} />}
+          {activeTab === 'activity' && <ProjectLabourDisputes projectId={project.id} />}
           {activeTab === 'activity' && (
             <div className="site-calendar-dark">
               <SiteEngineerDashboard projectList={[project]} contractorName={contractorName} />

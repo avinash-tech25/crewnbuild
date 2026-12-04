@@ -15,7 +15,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, object_session
 
 from app.modules.catalog.catalog_service import product_payload as catalog_product_payload
@@ -28,8 +28,8 @@ from app.modules.marketplace.models import SupplierBulkPrice, SupplierProduct
 
 def catalog_listings(query: Any) -> Any:
     """A supplier_listings query narrowed to listings of a product that exists in the
-    Master Catalog: the product active, and the variant (when one is set) present and
-    belonging to that product. A listing with no variant is how a product without
+    Master Catalog: the product active, and the variant (when one is set) present, active
+    and belonging to that product. A listing with no variant is how a product without
     variants is sold. Works on a Query and on a select()."""
     return (
         query.join(CatalogProduct, CatalogProduct.id == SupplierProduct.master_product_id)
@@ -40,9 +40,30 @@ def catalog_listings(query: Any) -> Any:
         )
         .filter(
             CatalogProduct.is_active.is_(True),
-            or_(SupplierProduct.master_variant_id.is_(None), CatalogProductVariant.id.isnot(None)),
+            or_(
+                SupplierProduct.master_variant_id.is_(None),
+                and_(CatalogProductVariant.id.isnot(None), CatalogProductVariant.is_active.is_(True)),
+            ),
         )
     )
+
+
+NOT_IN_CATALOG = "This product is no longer available in the Master Catalog, so it cannot be ordered."
+
+
+def is_catalog_listing(database: Session, listing_id: uuid.UUID) -> bool:
+    """Whether this listing is one every list shows: the same rule as catalog_listings."""
+    found = database.scalar(catalog_listings(select(SupplierProduct.id)).where(SupplierProduct.id == listing_id))
+    return found is not None
+
+
+def ensure_catalog_listing(database: Session, listing: SupplierProduct) -> None:
+    """A new order (cart, checkout, a supplier's acceptance) names only a listing of an
+    active Master Catalog product (and active variant). A free-form listing, or one whose
+    catalog product or variant has since been deactivated, is refused (400). Orders
+    already accepted are not re-checked: their lines keep what was agreed."""
+    if not is_catalog_listing(database, listing.id):
+        raise HTTPException(status_code=400, detail=NOT_IN_CATALOG)
 
 
 # ---- the catalog's half of a listing ----

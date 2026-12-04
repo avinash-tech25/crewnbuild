@@ -28,6 +28,7 @@ from app.modules.equipment_supply.router import router as equipment_supply_route
 from app.modules.files.router import router as files_router
 from app.modules.identity.router import router as identity_router
 from app.modules.labour_supply.router import router as labour_supply_router
+from app.modules.labour_supply.worker_router import router as labour_worker_router
 from app.modules.marketplace.purchase_router import router as purchase_router
 from app.modules.marketplace.router import router as marketplace_router
 from app.modules.messaging.router import router as messaging_router
@@ -86,6 +87,8 @@ MODULE_ROUTERS: list[APIRouter] = [
     content_router,
     vastu_router,
     labour_supply_router,
+    # The Labour Supplier's Worker Register and worker-wise attendance: every path is new.
+    labour_worker_router,
     equipment_supply_router,
     # Every /weather path is new, so it shadows nothing registered above.
     weather_router,

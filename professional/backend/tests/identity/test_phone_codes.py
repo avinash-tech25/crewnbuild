@@ -254,3 +254,96 @@ def test_development_preview_returns_the_code_only_to_this_machine(
     # The test client is not a loopback address, so the code is not in the reply.
     assert "dev_otp" not in body
     assert whatsapp.sent == []
+
+
+# ---- the optional Equipment and Labour Supplier test numbers ----
+
+SUPPLIER_CODES = {**TEST_CODES, "test_equipment_supplier_otp_code": "606060", "test_labour_supplier_otp_code": "707070"}
+NEW_SUPPLIERS = [
+    # phone, name, code, the category's own endpoint, the other category's endpoint
+    ("9000000006", "Devipriya", "606060", "/api/v1/equipment/items", "/api/v1/labor/services"),
+    ("9000000007", "Srikanth", "707070", "/api/v1/labor/services", "/api/v1/equipment/items"),
+]
+
+
+def seeded_test_account(database: Session, phone: str) -> Any:
+    """The account exactly as seed_test_accounts creates it."""
+    from app.modules.identity.otp_test_accounts import OTP_TEST_ACCOUNTS
+    from app.seeds.seed_test_accounts import create_test_account
+
+    account = next(account for account in OTP_TEST_ACCOUNTS if account.phone == phone)
+    user = create_test_account(database, account)
+    database.commit()
+    return user
+
+
+@pytest.mark.parametrize(("phone", "name", "code", "own_endpoint", "other_endpoint"), NEW_SUPPLIERS)
+def test_new_supplier_test_accounts_sign_in_and_reach_their_own_supplier_screens(
+    make_client: ClientFactory,
+    whatsapp: FakeWhatsApp,
+    database: Session,
+    phone: str,
+    name: str,
+    code: str,
+    own_endpoint: str,
+    other_endpoint: str,
+) -> None:
+    client = make_phone_client(make_client, whatsapp, test_otp_login_enabled=True, **SUPPLIER_CODES)
+    user = seeded_test_account(database, phone)
+    sent = client.post("/api/v1/auth/phone/login/send-code", json={"phone": phone})
+    assert sent.status_code == 200 and sent.json()["expires_in_minutes"] == 5
+    assert whatsapp.sent == []  # a fixed code: nothing goes to WhatsApp
+    response = client.post("/api/v1/auth/phone/login/verify-code", json={"phone": phone, "code": code})
+    assert response.status_code == 200, response.text
+    signed_in = response.json()["user"]
+    assert (signed_in["id"], signed_in["name"], signed_in["role"]) == (str(user.id), name, ROLE_SUPPLIER)
+    # Complete, so sign-in opens the supplier dashboard (no pincode step, no Complete Profile).
+    assert signed_in["profile_complete"] is True and signed_in["pincode"]
+    # The dashboard's category screens: its own category's answer, the other's refused.
+    assert client.get(own_endpoint).status_code == 200
+    assert client.get(other_endpoint).status_code == 403
+
+
+@pytest.mark.parametrize(("phone", "name", "code", "own_endpoint", "other_endpoint"), NEW_SUPPLIERS)
+def test_new_supplier_test_accounts_refuse_a_wrong_code(
+    make_client: ClientFactory,
+    whatsapp: FakeWhatsApp,
+    database: Session,
+    phone: str,
+    name: str,
+    code: str,
+    own_endpoint: str,
+    other_endpoint: str,
+) -> None:
+    client = make_phone_client(make_client, whatsapp, test_otp_login_enabled=True, **SUPPLIER_CODES)
+    seeded_test_account(database, phone)
+    assert client.post("/api/v1/auth/phone/login/send-code", json={"phone": phone}).status_code == 200
+    # Another test account's code, and a random one, are both refused.
+    for wrong in ("975310", "123123"):
+        response = client.post("/api/v1/auth/phone/login/verify-code", json={"phone": phone, "code": wrong})
+        assert response.status_code == 400, (wrong, response.text)
+
+
+@pytest.mark.parametrize("phone", ["9000000006", "9000000007"])
+def test_new_supplier_numbers_need_the_supplier_role(
+    make_client: ClientFactory, whatsapp: FakeWhatsApp, database: Session, phone: str
+) -> None:
+    client = make_phone_client(make_client, whatsapp, test_otp_login_enabled=True, **SUPPLIER_CODES)
+    create_user(database, role=ROLE_ENGINEER, phone=phone, email=None)
+    assert client.post("/api/v1/auth/phone/login/send-code", json={"phone": phone}).status_code == 403
+
+
+def test_a_new_supplier_number_with_no_code_is_an_ordinary_number(
+    make_client: ClientFactory, whatsapp: FakeWhatsApp, database: Session
+) -> None:
+    # The five required codes only: 9000000006 is not a test number, so its account signs
+    # in with a WhatsApp code as any account does, whatever its role.
+    client = make_phone_client(make_client, whatsapp, test_otp_login_enabled=True, **TEST_CODES)
+    create_user(database, role=ROLE_ENGINEER, phone="9000000006", email=None)
+    sent = client.post("/api/v1/auth/phone/login/send-code", json={"phone": "9000000006"})
+    assert sent.status_code == 200
+    assert len(whatsapp.sent) == 1  # a real, random code
+    response = client.post(
+        "/api/v1/auth/phone/login/verify-code", json={"phone": "9000000006", "code": whatsapp.last_code()}
+    )
+    assert response.status_code == 200, response.text

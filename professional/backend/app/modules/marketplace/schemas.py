@@ -10,24 +10,6 @@ from pydantic import BaseModel, ConfigDict, Field
 FiniteFloat = Annotated[float, Field(allow_inf_nan=False)]
 
 
-class SupplierProductCreate(BaseModel):
-    name: str
-    brand: str | None = None
-    size: str | None = None
-    category: str
-    unit: str
-    price: FiniteFloat
-    quantity: FiniteFloat
-    low_stock_threshold: FiniteFloat = 0
-    image_url: str | None = None
-    features: str | None = None
-    description: str | None = None
-    product_type: str | None = None
-    grade: str | None = None
-    usage: str | None = None
-    is_published: bool = True
-
-
 class SupplierCatalogListingCreate(BaseModel):
     """A Master Catalog product added to a supplier's catalog: only the commercial
     values; anything else is refused (422)."""

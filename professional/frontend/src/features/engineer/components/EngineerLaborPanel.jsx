@@ -22,7 +22,7 @@ import {
   fetchProjectLaborRequests, fetchProjectLaborSupplierServices, LABOR_SUPPLIER_CATEGORY, laborErrorMessage, localIsoDate, saveLaborDailyRecord,
 } from '../../labour/labourApi.js'
 import { formatLaborDate, LaborCardStatus, LaborDailyRecordsTable, LaborDialog } from '../../labour/components/SupplierLaborSections.jsx'
-import { allocationSummary, availableCount, MAX_WORKERS, offeredServices, workersRequestError } from '../../labour/laborRequestRules.js'
+import { allocationSummary, availableCount, hasDayTotals, labourDaysText, MAX_WORKERS, offeredServices, workersRequestError } from '../../labour/laborRequestRules.js'
 import { useLatestOnly, useLiveRefresh } from '../../../shared/hooks/useLiveRefresh.js'
 import { SkeletonList } from '../../../shared/ui/Skeleton.jsx'
 
@@ -193,11 +193,27 @@ function DailyAttendance({ request, refreshKey, onSaved }) {
 
   const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }))
   const allocated = Number(request.workers_allocated || 0)
+  // Once a worker is named the day's counts are calculated (read-only here).
+  const managed = Boolean(request.worker_managed)
 
   const save = async (event) => {
     event.preventDefault()
     setNotice({ tone: '', text: '' })
-    const counts = ['present_count', 'absent_count', 'half_day_count', 'overtime_workers'].map((field) => Number(form[field] || 0))
+    if (managed) {
+      // Workers are named: the counts come from the worker-wise attendance.
+      setBusy(true)
+      try {
+        await saveLaborDailyRecord(request.id, workDate, { activity: form.activity || null, notes: form.notes || null })
+        setNotice({ tone: 'success', text: t('labor.msg.attendanceSaved', { date: formatLaborDate(workDate) }) })
+        onSaved()
+      } catch (failure) {
+        setNotice({ tone: 'error', text: laborErrorMessage(failure, t('labor.error.attendanceSave')) })
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+    const counts =['present_count', 'absent_count', 'half_day_count', 'overtime_workers'].map((field) => Number(form[field] || 0))
     const [present, absent, halfDay, overtimeWorkers] = counts
     const overtimeHours = Number(form.overtime_hours || 0)
     if (counts.some((value) => !Number.isInteger(value) || value < 0) || Number.isNaN(overtimeHours) || overtimeHours < 0) {
@@ -228,7 +244,7 @@ function DailyAttendance({ request, refreshKey, onSaved }) {
   const numberField = (field, label, extra = {}) => (
     <label className="block">
       <span className={labelClass}>{label}</span>
-      <input className={inputClass} type="number" min="0" step={extra.step || '1'} inputMode={extra.step ? 'decimal' : 'numeric'} value={form[field]} onChange={set(field)} disabled={!editable} />
+      <input className={inputClass} type="number" min="0" step={extra.step || '1'} inputMode={extra.step ? 'decimal' : 'numeric'} value={managed && !hasDayTotals(savedForDate) ? '' : form[field]} onChange={set(field)} disabled={!editable || managed} />
     </label>
   )
 
@@ -255,6 +271,13 @@ function DailyAttendance({ request, refreshKey, onSaved }) {
             {numberField('overtime_workers', t('labor.field.otWorkers'))}
             {numberField('overtime_hours', t('labor.field.otHours'), { step: '0.5' })}
           </div>
+          {managed && (
+            <p className="text-xs font-semibold text-graphite/70">
+              {hasDayTotals(savedForDate) && <span className="font-extrabold text-graphite">{t('labor.counts.labourDays', { days: labourDaysText(savedForDate) })}</span>}
+              {savedForDate?.counts_source === 'WORKERS' && savedForDate.workers_on_day != null && <span className="font-extrabold text-graphite"> · {t('labor.counts.marked', { marked: savedForDate.workers_marked, total: savedForDate.workers_on_day })}</span>}
+              {hasDayTotals(savedForDate) && ' · '}{t(savedForDate?.counts_source === 'COUNTS' ? 'labor.counts.history' : 'labor.counts.fromWorkers')}
+            </p>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className={labelClass}>{t('labor.field.activity')}</span>

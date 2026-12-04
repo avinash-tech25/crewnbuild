@@ -14,6 +14,7 @@ import { activeLocale, formatDate } from '../../../shared/utils/formatters.js'
 import { optionLabel } from '../../../i18n/optionKeys.js'
 import BuilderCostAdjustments from '../../billing/subscription/BuilderCostAdjustments.jsx'
 import { fetchLaborDailyRecords, fetchProjectLaborRequests } from '../../labour/labourApi.js'
+import { hasDayTotals } from '../../labour/laborRequestRules.js'
 import { fetchEquipmentUsage, fetchProjectEquipmentRequests } from '../../equipment/equipmentApi.js'
 import { agreedPurchases, canRecordOnDate, dailyCostSummary, hasResourceOnDate, labourRequestsForDate, recordForDate, rentalChargeForDate, rentalsForDate } from '../siteResources.js'
 import { GroupHeading, LabourCards, PaymentsList, PurchasedEquipment, ReceivedMaterials, ReceivedToday, RentalCards, Tag } from './SiteDayResources.jsx'
@@ -662,7 +663,7 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
   const costSummary = dailyCostSummary({ materialCost, labourCost: Number(form.labour_cost || 0), otherEquipmentCost: Number(form.equipment_cost || 0), otherExpenses: Number(form.total_expenses || 0), rentalCharges })
   const crew = dayLabour.reduce((totals, request) => {
     const record = recordForDate(supplyLogs.labour[request.id] || [], workDate)
-    return { present: totals.present + (record ? Number(record.present_count || 0) + Number(record.half_day_count || 0) : 0), allocated: totals.allocated + Number(request.workers_allocated || 0) }
+    return { present: totals.present + (hasDayTotals(record) ? Number(record.present_count || 0) + Number(record.half_day_count || 0) : 0), allocated: totals.allocated + Number(request.workers_allocated || 0) }
   }, { present: 0, allocated: 0 })
   const receivedOrders = daySummary.received_orders || []
   const receivedValue = receivedOrders.reduce((total, order) => total + (Number(order.amount) || 0), 0)
@@ -916,8 +917,8 @@ export default function SiteEngineerDashboard({ projectList = [], viewMode = 'ca
       cost={t('se.acc.labourCost', { amount: money(costSummary.labour, country) })} openLabel={t('se.acc.openTab', { tab: t('se.tab.labour') })} onOpen={() => setActiveTab('labour')}>
       {dayLabour.length ? dayLabour.map((request) => {
         const record = recordForDate(supplyLogs.labour[request.id] || [], workDate)
-        const present = record ? Number(record.present_count || 0) + Number(record.half_day_count || 0) : 0
-        return <p key={request.id} className={summaryLine}><span className="font-bold text-slate-800">{td(request.trade)} · {td(request.supplier_name || '')}</span><span className="tabular-nums font-extrabold text-slate-900">{record ? t('se.res.presentOf', { present, allocated: Number(request.workers_allocated || 0) }) : t('labor.attendance.notRecorded')}</span></p>
+        const present = hasDayTotals(record) ? Number(record.present_count || 0) + Number(record.half_day_count || 0) : 0
+        return <p key={request.id} className={summaryLine}><span className="font-bold text-slate-800">{td(request.trade)} · {td(request.supplier_name || '')}</span><span className="tabular-nums font-extrabold text-slate-900">{hasDayTotals(record) ? t('se.res.presentOf', { present, allocated: Number(request.workers_allocated || 0) }) : t('labor.attendance.notRecorded')}</span></p>
       }) : Number(form.labour_worker_count) > 0 ? <p className={summaryLine}><span className="font-bold text-slate-800">{t('se.form.workers')}</span><span className="tabular-nums font-extrabold text-slate-900">{Number(form.labour_worker_count)}</span></p> : nothingYet}
     </ResourceAccordion>
     <ResourceAccordion icon={Tractor} tone="equipment" title={t('se.acc.equipment')} subtitle={t('se.acc.equipmentSub')}

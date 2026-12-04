@@ -4,6 +4,11 @@
                                 offers, with its worker capacity
     labour_requests             was labor_requests; contractor_id -> builder_id
     labour_attendance_records   was labor_daily_records
+    labour_workers              a Labour Supplier's named workers (the Worker Register)
+    labour_worker_allocations   which named workers serve an accepted request
+    labour_worker_attendance    one worker's day on a project, kept by the Site Engineer
+    labour_attendance_disputes  a supplier's dispute of one worker-day, with the original
+    labour_attendance_audit     every change to a worker-day, who made it, before and after
 
 Every key is a UUID. The Python attribute names stay the old ones (supplier_id,
 contractor_id, labor_request_id, start_date, work_date ...) so the ported service and
@@ -19,21 +24,25 @@ request (CASCADE) and keeps who recorded it (RESTRICT).
 """
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Date,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
+    Time,
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base, UuidPrimaryKeyMixin
@@ -63,6 +72,30 @@ STATUS_REJECTED = "REJECTED"
 STATUS_CANCELLED = "CANCELLED"
 STATUS_COMPLETED = "COMPLETED"
 LABOR_REQUEST_STATUSES = (STATUS_PENDING, STATUS_ACCEPTED, STATUS_REJECTED, STATUS_CANCELLED, STATUS_COMPLETED)
+
+# A worker's day, as the Site Engineer records it.
+ATTENDANCE_PRESENT = "PRESENT"
+ATTENDANCE_ABSENT = "ABSENT"
+ATTENDANCE_HALF_DAY = "HALF_DAY"
+ATTENDANCE_LEAVE = "LEAVE"
+ATTENDANCE_STATUSES = (ATTENDANCE_PRESENT, ATTENDANCE_ABSENT, ATTENDANCE_HALF_DAY, ATTENDANCE_LEAVE)
+# The day's work item, as the Site Activity record names its statuses.
+ACTIVITY_STATUSES = ("NOT_STARTED", "IN_PROGRESS", "COMPLETED", "ON_HOLD")
+# Overtime is never approved by being recorded: NONE (no overtime), PENDING, then the
+# project's builder APPROVES or REJECTS it.
+OVERTIME_NONE = "NONE"
+OVERTIME_PENDING = "PENDING"
+OVERTIME_APPROVED = "APPROVED"
+OVERTIME_REJECTED = "REJECTED"
+OVERTIME_STATUSES = (OVERTIME_NONE, OVERTIME_PENDING, OVERTIME_APPROVED, OVERTIME_REJECTED)
+DISPUTE_OPEN = "OPEN"
+DISPUTE_ACCEPTED = "ACCEPTED"
+DISPUTE_REJECTED = "REJECTED"
+DISPUTE_STATUSES = (DISPUTE_OPEN, DISPUTE_ACCEPTED, DISPUTE_REJECTED)
+
+
+def in_list(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN ({', '.join(repr(value) for value in values)})"
 
 
 def created_at_column() -> Mapped[datetime]:
@@ -174,3 +207,160 @@ class LaborDailyRecord(UuidPrimaryKeyMixin, Base):
     recorded_by_id: Mapped[uuid.UUID] = account_fk("recorded_by_user_id")
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
+
+
+class LabourWorker(UuidPrimaryKeyMixin, Base):
+    """One named worker in a Labour Supplier's Worker Register. Deactivated, never
+    deleted, so the attendance that names them stays whole."""
+
+    __tablename__ = "labour_workers"
+    __table_args__ = (
+        UniqueConstraint("supplier_user_id", "worker_code"),
+        CheckConstraint("experience_years IS NULL OR experience_years >= 0", name="experience_years"),
+    )
+
+    supplier_id: Mapped[uuid.UUID] = account_fk("supplier_user_id")
+    # The Worker ID the supplier reads (LW-0001 ...), unique within the supplier.
+    worker_code: Mapped[str] = mapped_column(String(20), nullable=False)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(15))
+    photo_url: Mapped[str | None] = mapped_column(String(500))
+    # One of LABOR_TRADES.
+    trade: Mapped[str] = mapped_column(String(60), nullable=False)
+    skill_level: Mapped[str | None] = mapped_column(String(20))
+    experience_years: Mapped[int | None] = mapped_column(Integer)
+    skills_note: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    registered_on: Mapped[date] = mapped_column(Date, nullable=False)
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = updated_at_column()
+
+
+class LabourWorkerAllocation(UuidPrimaryKeyMixin, Base):
+    """A named worker serving one accepted request; released when taken off it."""
+
+    __tablename__ = "labour_worker_allocations"
+    __table_args__ = (UniqueConstraint("labour_request_id", "worker_id"),)
+
+    labor_request_id: Mapped[uuid.UUID] = mapped_column(
+        "labour_request_id", ForeignKey("labour_requests.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    worker_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("labour_workers.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    released_at: Mapped[datetime | None] = mapped_column(NaiveUtcTimestamp)
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class LabourWorkerAttendance(UuidPrimaryKeyMixin, Base):
+    """One worker's day on one project, recorded by the request's Site Engineer. One row
+    per worker, project and date (no shifts). Overtime waits for the builder."""
+
+    __tablename__ = "labour_worker_attendance"
+    __table_args__ = (
+        UniqueConstraint("worker_id", "project_id", "work_on"),
+        CheckConstraint(in_list("status", ATTENDANCE_STATUSES), name="status"),
+        CheckConstraint(in_list("overtime_status", OVERTIME_STATUSES), name="overtime_status"),
+        CheckConstraint(
+            f"activity_status IS NULL OR {in_list('activity_status', ACTIVITY_STATUSES)}", name="activity_status"
+        ),
+        CheckConstraint(
+            "regular_hours >= 0 AND regular_hours <= 24 AND overtime_hours >= 0 AND overtime_hours <= 24",
+            name="hours",
+        ),
+        CheckConstraint(
+            "(planned_quantity IS NULL OR planned_quantity >= 0) "
+            "AND (completed_quantity IS NULL OR completed_quantity >= 0)",
+            name="quantities",
+        ),
+    )
+
+    labor_request_id: Mapped[uuid.UUID] = mapped_column(
+        "labour_request_id", ForeignKey("labour_requests.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    worker_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("labour_workers.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    work_date: Mapped[date] = mapped_column("work_on", Date, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(10), nullable=False)
+    check_in: Mapped[time | None] = mapped_column(Time)
+    check_out: Mapped[time | None] = mapped_column(Time)
+    regular_hours: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=0, server_default="0")
+    overtime_hours: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=0, server_default="0")
+    overtime_status: Mapped[str] = mapped_column(
+        String(10), nullable=False, default=OVERTIME_NONE, server_default=OVERTIME_NONE
+    )
+    overtime_decided_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        "overtime_decided_by_user_id", ForeignKey("users.id", ondelete="SET NULL")
+    )
+    overtime_decided_at: Mapped[datetime | None] = mapped_column(NaiveUtcTimestamp)
+    overtime_note: Mapped[str | None] = mapped_column(Text)
+    activity: Mapped[str | None] = mapped_column(Text)
+    work_location: Mapped[str | None] = mapped_column(String(160))
+    planned_quantity: Mapped[Decimal | None] = mapped_column(Numeric(12, 3))
+    completed_quantity: Mapped[Decimal | None] = mapped_column(Numeric(12, 3))
+    activity_status: Mapped[str | None] = mapped_column(String(20))
+    # Addresses /files/upload returned (the engineer's own uploads), in order.
+    photo_urls: Mapped[list[str] | None] = mapped_column(JSONB)
+    recorded_by_id: Mapped[uuid.UUID] = account_fk("recorded_by_user_id")
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = updated_at_column()
+
+
+class LabourAttendanceDispute(UuidPrimaryKeyMixin, Base):
+    """A supplier's dispute of one worker-day. `original_record` keeps the record as it
+    was when the dispute was raised; at most one dispute per record is open."""
+
+    __tablename__ = "labour_attendance_disputes"
+    __table_args__ = (
+        CheckConstraint(in_list("status", DISPUTE_STATUSES), name="status"),
+        CheckConstraint(
+            f"proposed_status IS NULL OR {in_list('proposed_status', ATTENDANCE_STATUSES)}", name="proposed_status"
+        ),
+        CheckConstraint(
+            "proposed_overtime_hours IS NULL OR (proposed_overtime_hours >= 0 AND proposed_overtime_hours <= 24)",
+            name="proposed_overtime_hours",
+        ),
+        Index(
+            "uq_labour_attendance_disputes__open_attendance_id",
+            "attendance_id",
+            unique=True,
+            postgresql_where=text("status = 'OPEN'"),
+        ),
+    )
+
+    attendance_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("labour_worker_attendance.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    raised_by_id: Mapped[uuid.UUID] = account_fk("raised_by_user_id")
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    proposed_status: Mapped[str | None] = mapped_column(String(10))
+    proposed_overtime_hours: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    original_record: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default=DISPUTE_OPEN, server_default=DISPUTE_OPEN)
+    resolution_note: Mapped[str | None] = mapped_column(Text)
+    resolved_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        "resolved_by_user_id", ForeignKey("users.id", ondelete="SET NULL")
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(NaiveUtcTimestamp)
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class LabourAttendanceAudit(UuidPrimaryKeyMixin, Base):
+    """Every change to a worker-day: recorded, changed, disputed, dispute decided,
+    overtime decided; the record before and after, and who did it."""
+
+    __tablename__ = "labour_attendance_audit"
+
+    attendance_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("labour_worker_attendance.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    action: Mapped[str] = mapped_column(String(30), nullable=False)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column("actor_user_id", ForeignKey("users.id", ondelete="SET NULL"))
+    before: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    after: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at_column()

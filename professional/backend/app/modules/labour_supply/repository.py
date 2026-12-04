@@ -226,6 +226,3 @@ class LaborSupplyRepository(BaseRepository[LaborRequest]):
             .returning(table.c.id)
         )
         return self.database.execute(statement).scalar_one()
-
-    def get_daily_record_fresh(self, record_id: uuid.UUID) -> LaborDailyRecord | None:
-        return self.database.get(LaborDailyRecord, record_id, populate_existing=True)

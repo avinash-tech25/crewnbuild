@@ -6,9 +6,9 @@
                                                  the same on a staging server whose database
                                                  is not on this machine
 
-Reference data, in order: Professional's master catalog and subscription plan prices,
-then Partner's service catalog and checklist templates. Every seed is idempotent, so the
-script can be run again at any time. The first administrator is separate, because it
+Reference data, in order: Professional's master catalog (Steel, Cement, Aggregates,
+Bricks and Pipes), then Partner's service catalog and checklist templates. Every seed is
+idempotent, so the script can be run again at any time. The first administrator is separate, because it
 needs its own settings: python -m app.seeds.seed_admin_account (in professional/backend).
 
 Like scripts/migrate.py, each backend uses its own .env; PROFESSIONAL_DATABASE_URL or
@@ -21,7 +21,6 @@ from migrate import run_module
 
 REFERENCE = [
     ("professional", "app.seeds.seed_master_catalog"),
-    ("professional", "app.seeds.seed_subscription_plan_prices"),
     ("partner", "app.seeds.seed_service_catalog"),
     ("partner", "app.seeds.seed_service_checklists"),
 ]
