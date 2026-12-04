@@ -124,3 +124,18 @@ changes go through a reviewed pull request); branch as `feature/<area>-<what>` o
 - `docs/legal/README.md`: Terms, Privacy, Disclaimer pipeline and versions.
 - `docs/ui-design-system.md`: tokens, components, sizes, motion.
 - `README.md`: first-time setup.
+
+
+## Database safety
+- Never create, edit, or run Alembic migrations, and never run any SQL that changes
+  tables, columns, constraints, indexes, or data, without asking me first.
+- Before asking, show: what will change, the exact commands, and what data could be
+  lost. Wait for my explicit "yes".
+- Never run alembic downgrade, drop/truncate/delete, or anything against an AWS or
+  shared database.
+- After I approve a specific change, you may run the approved commands without asking
+  again for that change only.
+
+## Git safety
+- Never run git push, merge, rebase, reset --hard, or open a pull request unless I ask.
+- Commit only on the local branch I am working on.

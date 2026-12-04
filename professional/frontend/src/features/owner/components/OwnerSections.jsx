@@ -16,6 +16,7 @@ import { builderIdOnRequest, countryText, money } from '../ownerHelpers.js'
 import { EmptyState, Card } from './OwnerPanels.jsx'
 import { ProjectForm, ProjectListTable } from './OwnerProjectViews.jsx'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
+import { sqydSuffix } from '../../../shared/ui/AreaUnitSelect.jsx'
 import { SERVICE_OPTION_KEYS, optionLabel } from '../../../i18n/optionKeys.js'
 import { RequiredMark, requiredProfileFields } from '../../accounts/components/ProfileCompletionMeter.jsx'
 import FieldError from '../../../shared/ui/FieldError.jsx'
@@ -488,7 +489,7 @@ export function OwnerContractorsSection({ requestMessage, contractorList, sendin
   // declined assignment used to leave the card on "Quotation received").
   const [awards] = useRequestAwards(requestList)
   const projectMeta = [
-    projectDetails?.land_area ? t('dash.owner.sqft', { area: projectDetails.land_area }) : '',
+    projectDetails?.land_area ? `${t('dash.owner.sqft', { area: projectDetails.land_area })}${sqydSuffix(t, projectDetails.land_area)}` : '',
     projectDetails?.floors ? (Number(projectDetails.floors) === 1 ? t('dash.owner.contractors.floorsOne', { n: projectDetails.floors }) : t('dash.owner.contractors.floorsMany', { n: projectDetails.floors })) : '',
   ].filter(Boolean).join(' · ')
   return (

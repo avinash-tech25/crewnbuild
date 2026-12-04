@@ -32,6 +32,8 @@ import { ESTIMATE_LOCATION, evaluateEstimateLocation } from '../../../shared/uti
 import PincodeAreaHint from '../../../shared/ui/PincodeAreaHint.jsx'
 import { usePincodeAreaLookup } from '../../../shared/hooks/usePincodeAreaLookup.js'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
+import { AREA_UNITS, toSqft } from '../../../shared/utils/areaUnits.js'
+import { sqydSuffix } from '../../../shared/ui/AreaUnitSelect.jsx'
 import { SiteHeader } from '../../public-site/components/landing/SiteHeader.jsx'
 import { useLanguage as useLandingLanguage } from '../../public-site/components/landing/useLanguage.js'
 
@@ -54,14 +56,16 @@ const INDIA_BUILDING_TYPES = [
 
 // Physical unit conversion, not pricing data. The backend's `plot_area` is
 // always square feet, so this is the single place an entry made in square
-// metres is converted on its way into the existing payload.
+// metres or square yards is converted on its way into the existing payload.
 const SQ_FT_PER_SQ_METER = 10.7639
 const UNIT_SQFT = 'SQFT'
 const UNIT_SQM = 'SQM'
+const UNIT_SQYD = 'SQYD'
 
 function toSquareFeet(area, unit) {
   const value = Number(area)
   if (!Number.isFinite(value) || value <= 0) return 0
+  if (unit === UNIT_SQYD) return toSqft(value, AREA_UNITS.SQYD)
   return unit === UNIT_SQM ? value * SQ_FT_PER_SQ_METER : value
 }
 
@@ -320,7 +324,7 @@ export default function EstimateCalculator() {
   const phaseAxisMax = Math.max(5, Math.ceil(phasePeak / 5) * 5)
 
   const convertedArea = toSquareFeet(form.area, form.unit)
-  const convertedAreaHint = form.unit === UNIT_SQM && convertedArea > 0
+  const convertedAreaHint = (form.unit === UNIT_SQM || form.unit === UNIT_SQYD) && convertedArea > 0
     ? t('site.estimate.areaConverted', { value: Math.round(convertedArea).toLocaleString('en-IN') })
     : ''
 
@@ -331,7 +335,7 @@ export default function EstimateCalculator() {
       t('site.estimate.shareTitle'),
       `${t('site.estimate.result.total')}: ${formatMoney(result.estimated_cost)}`,
       `${t('site.estimate.result.perSqft')}: ${formatMoney(result.rate_per_sqft)}`,
-      `${t('site.estimate.result.builtUp')}: ${Number(result.built_up_area).toLocaleString('en-IN')} sq.ft`,
+      `${t('site.estimate.result.builtUp')}: ${Number(result.built_up_area).toLocaleString('en-IN')} sq.ft${sqydSuffix(t, result.built_up_area)}`,
       `${t('site.estimate.result.rateZone')}: ${result.rate_zone}`,
       ...allocation.map((row) => `${row.label}: ${formatMoney(row.amount)}`),
     ].join('\n')
@@ -358,7 +362,7 @@ export default function EstimateCalculator() {
   const summaryRows = result
     ? [
       [t('site.estimate.result.floorConfig'), floorLabel(result.floor_type)],
-      [t('site.estimate.result.builtUp'), `${Number(result.built_up_area).toLocaleString('en-IN')} sq.ft`],
+      [t('site.estimate.result.builtUp'), `${Number(result.built_up_area).toLocaleString('en-IN')} sq.ft${sqydSuffix(t, result.built_up_area)}`],
       [t('site.estimate.result.rateZone'), result.rate_zone],
       [t('site.estimate.result.locationAdj'), Number(result.location_multiplier).toLocaleString('en-IN', { style: 'percent', maximumFractionDigits: 0 })],
       [t('site.estimate.result.subtotal'), formatMoney(result.construction_subtotal)],
@@ -487,7 +491,7 @@ export default function EstimateCalculator() {
                           className={`${inputClass} mt-0 flex-1`}
                         />
                         <div className="inline-flex shrink-0 rounded-xl border border-[rgba(8,62,43,.15)] bg-oc-sunken p-1">
-                          {[[UNIT_SQFT, t('site.estimate.unitSqft')], [UNIT_SQM, t('site.estimate.unitSqm')]].map(([value, unitLabel]) => (
+                          {[[UNIT_SQFT, t('site.estimate.unitSqft')], [UNIT_SQM, t('site.estimate.unitSqm')], [UNIT_SQYD, t('site.estimate.unitSqyd')]].map(([value, unitLabel]) => (
                             <button
                               key={value}
                               type="button"

@@ -22,6 +22,7 @@ import { supplierKind, supplierTextKeys } from '../supplierProfileKinds.js'
 import { OwnerProfileSteps } from '../components/OwnerProfileSteps.jsx'
 import EngineerProfileSteps from '../components/EngineerProfileSteps.jsx'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
+import { sqydSuffix } from '../../../shared/ui/AreaUnitSelect.jsx'
 import { floorCountFor } from '../../../shared/utils/floorOptions.js'
 import { DOCUMENT_TYPE_KEYS, optionLabel } from '../../../i18n/optionKeys.js'
 import { lookupPincodeArea } from '../locationApi.js'
@@ -834,7 +835,7 @@ export default function CompleteProfilePage() {
             <div className="mx-5 mb-5 rounded-lg border border-slate-200 bg-slate-50 p-3 lg:w-80">
               <p className="text-xs font-bold uppercase tracking-wider text-brand-700">{t('cp.savedEstimate')}</p>
               <p className="mt-2 text-sm text-slate-600">
-                {pendingEstimate.landArea || 0} {t('dash.owner.profile.sqFt')}, {pendingEstimate.floors}, {pendingEstimate.budget}, {pendingEstimate.constructionType}
+                {pendingEstimate.landArea || 0} {t('dash.owner.profile.sqFt')}{sqydSuffix(t, pendingEstimate.landArea)}, {pendingEstimate.floors}, {pendingEstimate.budget}, {pendingEstimate.constructionType}
               </p>
             </div>
           )}

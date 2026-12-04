@@ -7,6 +7,7 @@
  */
 import { formatNumber } from '../../../shared/utils/formatters.js'
 import { translatorFrom } from '../../../i18n/translate.js'
+import { sqydSuffix } from '../../../shared/ui/AreaUnitSelect.jsx'
 
 /**
  * A listing's bedroom count, or 0 for a plot: a plot has no BHK, even when a
@@ -43,7 +44,7 @@ export function areaLabel(listing, t) {
   const area = (value) => `${formatNumber(value)} ${translatorFrom(t)('property.sqft')}`
   if (builtUp > 0) return area(builtUp)
   if (carpet > 0) return area(carpet)
-  if (land > 0) return area(land)
+  if (land > 0) return `${area(land)}${sqydSuffix(translatorFrom(t), land)}`
   return ''
 }
 

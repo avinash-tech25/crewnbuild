@@ -52,6 +52,8 @@ import { followAutoAddress, lookupBranchList, onlyBranchOf, sharedBranchValue } 
 import { imageUrl } from '../../../shared/api/apiClient.js'
 import { uploadLocalFile } from '../../../shared/api/uploadApi.js'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
+import { AreaUnitHint, AreaUnitSelect } from '../../../shared/ui/AreaUnitSelect.jsx'
+import { useAreaUnitEntry } from '../../../shared/hooks/useAreaUnitEntry.js'
 import { floorCountFor, floorOptionsForCountry, floorTypeLabel } from '../../../shared/utils/floorOptions.js'
 import { facingLabel } from './PropertyCard.jsx'
 
@@ -228,6 +230,8 @@ export default function PropertyForm({
   const updateField = (field, value) => {
     setDetails((current) => ({ ...current, [field]: value }))
   }
+  // Land area may be typed in sq ft or sq yd; the form keeps sq ft.
+  const landAreaEntry = useAreaUnitEntry(details.land_area, (sqft) => updateField('land_area', sqft))
 
   // The same pincode -> area lookup the project form uses; it fills city and
   // state from the one field the seller types.
@@ -519,9 +523,13 @@ export default function PropertyForm({
         </Field>
         {/* Hidden for an apartment, which has no land area of its own. */}
         {details.property_type !== 'APARTMENT' && (
-          <Field icon={LandPlot}>
-            <input type="number" min="0" value={details.land_area} onChange={(event) => updateField('land_area', event.target.value)} placeholder={t('property.form.landPh')} className={FIELD_CLASS} />
-          </Field>
+          <div className="min-w-0">
+            <Field icon={LandPlot}>
+              <input type="number" min="0" value={landAreaEntry.shown} onChange={(event) => landAreaEntry.onInput(event.target.value)} placeholder={t('property.form.landPh')} className={FIELD_CLASS} />
+              <AreaUnitSelect unit={landAreaEntry.unit} onChange={landAreaEntry.changeUnit} className="border-s border-oc-line" />
+            </Field>
+            <AreaUnitHint unit={landAreaEntry.unit} sqft={details.land_area} />
+          </div>
         )}
         <Field icon={Layers}>
           <select value={details.floor_type || ''} onChange={(event) => updateField('floor_type', event.target.value)} className={SELECT_CLASS}>

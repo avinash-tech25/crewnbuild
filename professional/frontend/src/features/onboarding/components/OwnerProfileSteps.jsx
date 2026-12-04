@@ -11,6 +11,8 @@ import { imageUrl } from '../../../shared/api/apiClient.js'
 import { ContractorSetupHero } from './ProfileSetupHero.jsx'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
 import { floorOptionsForCountry, floorTypeLabel } from '../../../shared/utils/floorOptions.js'
+import { AreaUnitHint, AreaUnitSelect } from '../../../shared/ui/AreaUnitSelect.jsx'
+import { useAreaUnitEntry } from '../../../shared/hooks/useAreaUnitEntry.js'
 
 const fieldLabelClass = 'block text-[11px] font-extrabold uppercase tracking-wide text-slate-600'
 const stepCardClass = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_14px_40px_-30px_rgba(15,23,42,0.35)] sm:p-5'
@@ -43,6 +45,8 @@ export function OwnerProfileSteps({ form, ownerStep, isOwnerEstimateMode, formTo
   // decides what is required; it only shows what already is, from the moment
   // the form opens rather than after the fact.
   const requiredFields = requiredProfileFields(user)
+  // Land area may be typed in sq ft or sq yd; the form keeps sq ft.
+  const landArea = useAreaUnitEntry(profileDetails.land_area, (sqft) => updateProfileField('land_area', sqft))
   return (
     <div ref={formTopRef} className="mx-auto max-w-4xl scroll-mt-4 space-y-4">
       <ContractorSetupHero
@@ -202,7 +206,11 @@ export function OwnerProfileSteps({ form, ownerStep, isOwnerEstimateMode, formTo
             </label>
             <label className="block">
               <span className={fieldLabelClass}>{t('ps.owner.landArea')}{requiredFields.has('land_area') && <RequiredMark />}</span>
-              <input type="number" min="1" value={profileDetails.land_area} onChange={(event) => updateProfileField('land_area', event.target.value)} placeholder="1200" className={fieldInputClass('land_area', 'mt-1.5 h-10 w-full border-slate-200 text-sm font-semibold')} />
+              <div className="flex items-end gap-2">
+                <input type="number" min="1" value={landArea.shown} onChange={(event) => landArea.onInput(event.target.value)} placeholder="1200" className={fieldInputClass('land_area', 'mt-1.5 h-10 w-full min-w-0 border-slate-200 text-sm font-semibold')} />
+                <AreaUnitSelect unit={landArea.unit} onChange={landArea.changeUnit} className="h-10 rounded-md border border-slate-200 bg-white focus-visible:ring-2 focus-visible:ring-brand-100" />
+              </div>
+              <AreaUnitHint unit={landArea.unit} sqft={profileDetails.land_area} />
               <FieldError field="land_area" />
             </label>
             <label className="block md:col-span-2 lg:col-span-1">

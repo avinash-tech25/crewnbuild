@@ -29,6 +29,8 @@ import OwnerProjectAnalysisView from './OwnerProjectAnalysisView.jsx'
 import { floorCountFor, floorOptionsForCountry, floorTypeForCount, floorTypeLabel } from '../../../shared/utils/floorOptions.js'
 import { completionPercent, completionText, formatPercent, scheduleText, scheduleWidth } from '../../../shared/utils/projectProgress.js'
 import { COMPLIANCE_STATUS_KEYS, FLOOR_TYPE_KEYS, optionLabel } from '../../../i18n/optionKeys.js'
+import { AreaUnitHint, AreaUnitSelect, sqydSuffix } from '../../../shared/ui/AreaUnitSelect.jsx'
+import { useAreaUnitEntry } from '../../../shared/hooks/useAreaUnitEntry.js'
 
 // Two place names are the same place when they differ only in case, spacing,
 // punctuation or "&" for "and" ("Jammu & Kashmir" / "Jammu and Kashmir"). Used
@@ -110,6 +112,8 @@ export function ProjectForm({ onProjectCreated, defaultCountry: accountCountry =
   // The State the pincode filled in; it follows the pincode the same way.
   const stateFromPincodeRef = useRef(false)
 
+  // Land area may be typed in sq ft or sq yd; the form keeps sq ft.
+  const landAreaEntry = useAreaUnitEntry(projectDetails.land_area, (sqft) => updateProjectField('land_area', sqft))
   const updateProjectField = (field, value) => {
     setProjectDetails((currentProjectDetails) => ({ ...currentProjectDetails, [field]: value }))
   }
@@ -387,7 +391,7 @@ export function ProjectForm({ onProjectCreated, defaultCountry: accountCountry =
   const estimateRows = estimateResult ? [
     [t('site.estimate.result.total'), money(estimateResult.estimated_cost, estimateCountry)],
     [t('site.estimate.result.perSqft'), money(estimateResult.rate_per_sqft, estimateCountry)],
-    [t('site.estimate.result.builtUp'), `${Number(estimateResult.built_up_area || 0).toLocaleString('en-IN')} ${t('dash.owner.profile.sqFt')}`],
+    [t('site.estimate.result.builtUp'), `${Number(estimateResult.built_up_area || 0).toLocaleString('en-IN')} ${t('dash.owner.profile.sqFt')}${sqydSuffix(t, estimateResult.built_up_area)}`],
     [t('site.estimate.result.materials'), money(estimateResult.material_estimate, estimateCountry)],
     [t('site.estimate.result.labour'), money(estimateResult.labour_estimate, estimateCountry)],
     [t('site.estimate.result.duration'), t('site.estimate.result.days', { days: estimateResult.estimated_duration_days })],
@@ -555,9 +559,13 @@ export function ProjectForm({ onProjectCreated, defaultCountry: accountCountry =
             <option value="COMMERCIAL">{t('dash.common.commercial')}</option>
           </select>
         </IconField>
-        <IconField icon={LandPlot}>
-          <input type="number" value={projectDetails.land_area} onChange={(event) => updateProjectField('land_area', event.target.value)} placeholder={t('dash.owner.projectForm.plotAreaPh')} className={FIELD_CONTROL} />
-        </IconField>
+        <div className="min-w-0">
+          <IconField icon={LandPlot}>
+            <input type="number" value={landAreaEntry.shown} onChange={(event) => landAreaEntry.onInput(event.target.value)} placeholder={t('dash.owner.projectForm.plotAreaPh')} className={FIELD_CONTROL} />
+            <AreaUnitSelect unit={landAreaEntry.unit} onChange={landAreaEntry.changeUnit} className="border-s border-oc-line" />
+          </IconField>
+          <AreaUnitHint unit={landAreaEntry.unit} sqft={projectDetails.land_area} />
+        </div>
         <IconField icon={Layers}>
           <select value={projectDetails.floor_type || ''} onChange={(event) => updateProjectField('floor_type', event.target.value)} className={SELECT_CONTROL}>
             <option value="">{t('cps.selectField', { label: t('dash.common.floors') })}</option>
@@ -839,6 +847,8 @@ export function ProjectDetailPanel({ project, ownerName, activeTab, onRequestUpd
     setOverviewMessage('')
   }
   const updateOverviewField = (field, value) => setOverviewDraft((current) => ({ ...current, [field]: value }))
+  // Land area may be typed in sq ft or sq yd; the draft keeps sq ft.
+  const overviewLandArea = useAreaUnitEntry(overviewDraft.land_area, (sqft) => updateOverviewField('land_area', sqft))
   const saveOverview = async (event) => {
     event.preventDefault()
     if (!overviewDraft.title.trim() || !overviewDraft.description.trim() || !overviewDraft.address.trim()) {
@@ -1173,7 +1183,11 @@ export function ProjectDetailPanel({ project, ownerName, activeTab, onRequestUpd
                     </label>
                     <label className="block">
                       <span className="text-xs font-bold uppercase text-oc-faint">{t('dash.common.landArea')}</span>
-                      <input ref={landAreaInputRef} type="number" min="0" value={overviewDraft.land_area} onChange={(event) => updateOverviewField('land_area', event.target.value)} className="mt-1 w-full rounded-xl border border-oc-line bg-white px-3 py-2 text-sm outline-none focus:border-ocbrand-400" />
+                      <div className="flex items-end gap-2">
+                        <input ref={landAreaInputRef} type="number" min="0" value={overviewLandArea.shown} onChange={(event) => overviewLandArea.onInput(event.target.value)} className="mt-1 w-full min-w-0 rounded-xl border border-oc-line bg-white px-3 py-2 text-sm outline-none focus:border-ocbrand-400" />
+                        <AreaUnitSelect unit={overviewLandArea.unit} onChange={overviewLandArea.changeUnit} className="h-[38px] rounded-xl border border-oc-line bg-white focus-visible:border-ocbrand-400" />
+                      </div>
+                      <AreaUnitHint unit={overviewLandArea.unit} sqft={overviewDraft.land_area} />
                     </label>
                     <label className="block">
                       <span className="text-xs font-bold uppercase text-oc-faint">{t('dash.owner.projectDetails.startDate')}</span>
@@ -1239,7 +1253,7 @@ export function ProjectDetailPanel({ project, ownerName, activeTab, onRequestUpd
                   [t('dash.common.originalBudget'), budgetLabel, Coins, 'purple'],
                   [t('dash.owner.projectDetails.startDate'), formatProjectDate(project.start_date, t), CalendarDays, 'blue'],
                   [t('dash.owner.projectDetails.endDate'), formatProjectDate(project.end_date, t), CalendarCheck, 'orange'],
-                  [t('dash.common.landArea'), `${project.land_area || 0} ${t('dash.owner.profile.sqFt')}`, LandPlot, 'teal'],
+                  [t('dash.common.landArea'), `${project.land_area || 0} ${t('dash.owner.profile.sqFt')}${sqydSuffix(t, project.land_area)}`, LandPlot, 'teal'],
                   [t('dash.owner.projectDetails.projectType'), `${Number(project.floors || 1) === 1 ? t('dash.owner.contractors.floorsOne', { n: project.floors || 1 }) : t('dash.owner.contractors.floorsMany', { n: project.floors || 1 })} ${buildingTypeText(project.building_type, t)}`.trim(), Building2, 'violet'],
                 ].filter(Boolean).map(([label, value, Icon, tone]) => (
                   <div key={label} className={`flex min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-3 shadow-sm ${FACT_TONES[tone]}`}>
@@ -1542,7 +1556,7 @@ export function ProjectListTable({
               // Who builds it (or that a builder is still being looked for) is the status chip.
               status={flipped ? null : <CardStatus tone="green" icon={MapPin}>{builderText}</CardStatus>}
               chips={flipped ? [] : [
-                <CardChip key="area" tone="blue">{t('dash.owner.sqft', { area: estimate?.land_area ?? project.land_area ?? 0 })}</CardChip>,
+                <CardChip key="area" tone="blue">{t('dash.owner.sqft', { area: estimate?.land_area ?? project.land_area ?? 0 })}{sqydSuffix(t, estimate?.land_area ?? project.land_area)}</CardChip>,
                 <CardChip key="build" tone="amber" outline>
                   {(estimate?.floor_type ? optionLabel(t, FLOOR_TYPE_KEYS, estimate.floor_type) : '')
                     || buildingTypeText(project.building_type, t)

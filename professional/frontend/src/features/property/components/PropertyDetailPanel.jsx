@@ -34,6 +34,7 @@ import { imageUrl } from '../../../shared/api/apiClient.js'
 import { formatMoney } from '../../../shared/utils/countryConfig.js'
 import { formatNumber } from '../../../shared/utils/formatters.js'
 import { useLanguage } from '../../../i18n/LanguageContext.jsx'
+import { sqydSuffix } from '../../../shared/ui/AreaUnitSelect.jsx'
 import { codeLabel, facingLabel, listingBedrooms, readableCode } from './PropertyCard.jsx'
 import PropertyId from './PropertyId.jsx'
 
@@ -160,7 +161,7 @@ export default function PropertyDetailPanel({ listing, onClose, footer }) {
               <Fact icon={Bath} label={t('property.bathrooms')} value={Number(listing.bathrooms) > 0 ? listing.bathrooms : ''} />
               <Fact icon={Maximize2} label={t('property.builtUpArea')} value={area(listing.built_up_area)} />
               <Fact icon={Maximize2} label={t('property.carpetArea')} value={area(listing.carpet_area)} />
-              <Fact icon={Maximize2} label={t('property.landArea')} value={area(listing.land_area)} />
+              <Fact icon={Maximize2} label={t('property.landArea')} value={area(listing.land_area) && `${area(listing.land_area)}${sqydSuffix(t, listing.land_area)}`} />
               <Fact icon={Layers} label={t('property.floors')} value={Number(listing.floors) > 0 ? listing.floors : ''} />
               <Fact icon={Sofa} label={t('property.furnishing')} value={codeLabel(t, 'property.furnishing', listing.furnishing, td)} />
               <Fact icon={Compass} label={t('property.facing')} value={facingLabel(t, listing.facing, td)} />

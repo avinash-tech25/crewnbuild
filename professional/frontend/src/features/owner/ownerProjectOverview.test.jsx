@@ -47,7 +47,7 @@ describe('the House Owner project Overview', () => {
 
     expect(within(fact('Contract value')).getByText(money(2550000, 'India'))).toBeTruthy()
     expect(within(fact('Original budget')).getByText(money(25000000, 'India'))).toBeTruthy()
-    expect(within(fact('Land Area')).getByText('1500 sq ft')).toBeTruthy()
+    expect(within(fact('Land Area')).getByText('1500 sq ft (166.67 yards)')).toBeTruthy()
     expect(within(fact('Project Type')).getByText('2 floors Residential')).toBeTruthy()
 
     expect(screen.getByRole('heading', { name: 'Description' })).toBeTruthy()
